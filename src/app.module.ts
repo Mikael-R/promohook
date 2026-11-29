@@ -1,9 +1,18 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AuthenticationModule } from '@nestjs/authentication';
 import { createObserveModule } from '@nestjs/observe';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { AuthModule } from './auth/auth.module.js';
+import { AppConfigModule } from './config/config.module.js';
+import type { Env } from './config/env.js';
+import { DatabaseModule } from './db/database.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
+
+const webDist = join(import.meta.dirname, '..', 'web', 'dist');
 
 @Module({
   imports: [
@@ -12,11 +21,26 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ObserveModule.forRoot({
       appKey: process.env.OBSERVE_APP_KEY ?? '',
       appSecret: process.env.OBSERVE_APP_SECRET ?? '',
-      runtimeMetrics: !Boolean(process.versions?.['webcontainer']),
-      serviceId: 'nest-typescript-starter',
+      runtimeMetrics: !process.versions?.['webcontainer'],
+      serviceId: 'promohook',
     }),
+    AppConfigModule,
+    DatabaseModule,
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        accessToken: {
+          key: config.get('JWT_SECRET', { infer: true }),
+          ttl: config.get('JWT_TTL', { infer: true }),
+        },
+        refreshToken: false,
+      }),
+    }),
+    AuthModule,
+    // In development the Vite dev server serves the front end.
+    ...(existsSync(webDist)
+      ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ['/api/{*path}'] })]
+      : []),
   ],
-  controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}

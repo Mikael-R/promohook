@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useAuth } from '@/composables/useAuth'
+import { ApiError } from '@/lib/api'
+import { LoaderCircleIcon, WebhookIcon } from '@lucide/vue'
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+const router = useRouter()
+const route = useRoute()
+const { login } = useAuth()
+
+const email = ref('')
+const password = ref('')
+const loading = ref(false)
+const error = ref<string | null>(null)
+
+async function onSubmit() {
+  error.value = null
+  loading.value = true
+  try {
+    await login(email.value, password.value)
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    await router.replace(redirect.startsWith('/') ? redirect : '/')
+  } catch (e) {
+    error.value =
+      e instanceof ApiError && e.status === 401
+        ? 'E-mail ou senha inválidos'
+        : e instanceof ApiError
+          ? e.message
+          : 'Não foi possível conectar ao servidor'
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<template>
+  <main class="bg-muted flex min-h-svh items-center justify-center p-6">
+    <div class="flex w-full max-w-sm flex-col gap-6">
+      <div class="flex items-center justify-center gap-2 font-medium">
+        <div class="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md">
+          <WebhookIcon class="size-4" />
+        </div>
+        PromoHook
+      </div>
+
+      <Card>
+        <CardHeader class="text-center">
+          <CardTitle class="text-xl">Entrar</CardTitle>
+          <CardDescription>Use seu e-mail e senha para acessar</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form class="flex flex-col gap-4" @submit.prevent="onSubmit">
+            <div class="grid gap-2">
+              <Label for="email">E-mail</Label>
+              <Input
+                id="email"
+                v-model="email"
+                type="email"
+                autocomplete="email"
+                required
+                :aria-invalid="!!error"
+              />
+            </div>
+            <div class="grid gap-2">
+              <Label for="password">Senha</Label>
+              <Input
+                id="password"
+                v-model="password"
+                type="password"
+                autocomplete="current-password"
+                required
+                :aria-invalid="!!error"
+              />
+            </div>
+            <p v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</p>
+            <Button type="submit" size="lg" class="w-full" :disabled="loading">
+              <LoaderCircleIcon v-if="loading" class="animate-spin" />
+              Entrar
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  </main>
+</template>
