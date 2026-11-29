@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { HomeIcon, LogOutIcon, MenuIcon, UsersIcon, WebhookIcon } from '@lucide/vue'
+import { HomeIcon, LogOutIcon, MenuIcon, SendIcon, UsersIcon, WebhookIcon } from '@lucide/vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -32,6 +32,7 @@ const menuOpen = ref(false)
 
 const links = computed(() => [
   { name: 'home', label: 'Início', icon: HomeIcon },
+  { name: 'telegram', label: 'Telegram', icon: SendIcon },
   ...(user.value?.role === 'admin' ? [{ name: 'users', label: 'Usuários', icon: UsersIcon }] : []),
 ])
 

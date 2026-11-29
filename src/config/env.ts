@@ -13,6 +13,10 @@ export const envSchema = z.object({
 
   JWT_SECRET: z.string().min(32, 'JWT_SECRET precisa ter pelo menos 32 caracteres'),
   JWT_TTL: z.string().default('8h'),
+
+  // https://my.telegram.org > API development tools. Without them the Telegram page stays disabled.
+  TELEGRAM_API_ID: z.preprocess((value) => value || undefined, z.coerce.number().int().positive().optional()),
+  TELEGRAM_API_HASH: z.preprocess((value) => value || undefined, z.string().optional()),
 });
 
 export type Env = z.infer<typeof envSchema>;

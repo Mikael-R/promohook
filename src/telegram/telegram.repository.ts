@@ -1,0 +1,124 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { and, asc, eq } from 'drizzle-orm';
+import type { Database } from '../db/database.module.js';
+import { telegramAccounts, telegramKeywords, telegramMonitoredChats } from '../db/schema.js';
+
+export interface TelegramAccount {
+  telegramUserId: string;
+  name: string;
+  username: string | null;
+  phone: string | null;
+  connectedAt: Date;
+}
+
+export type ChatKind = (typeof telegramMonitoredChats.$inferSelect)['kind'];
+
+export interface MonitoredChat {
+  chatId: string;
+  title: string;
+  kind: ChatKind;
+}
+
+export interface Keyword {
+  id: number;
+  keyword: string;
+  createdAt: Date;
+}
+
+const accountColumns = {
+  telegramUserId: telegramAccounts.telegramUserId,
+  name: telegramAccounts.name,
+  username: telegramAccounts.username,
+  phone: telegramAccounts.phone,
+  connectedAt: telegramAccounts.connectedAt,
+};
+const chatColumns = {
+  chatId: telegramMonitoredChats.chatId,
+  title: telegramMonitoredChats.title,
+  kind: telegramMonitoredChats.kind,
+};
+const keywordColumns = {
+  id: telegramKeywords.id,
+  keyword: telegramKeywords.keyword,
+  createdAt: telegramKeywords.createdAt,
+};
+
+@Injectable()
+export class TelegramRepository {
+  constructor(@InjectDrizzle() private readonly db: Database) {}
+
+  async findAccount(userId: number): Promise<TelegramAccount | null> {
+    const [account] = await this.db.select(accountColumns).from(telegramAccounts).where(eq(telegramAccounts.userId, userId));
+    return account ?? null;
+  }
+
+  async listUserIds(): Promise<number[]> {
+    const rows = await this.db.select({ userId: telegramAccounts.userId }).from(telegramAccounts);
+    return rows.map(({ userId }) => userId);
+  }
+
+  async findSession(userId: number): Promise<string | null> {
+    const [row] = await this.db
+      .select({ session: telegramAccounts.session })
+      .from(telegramAccounts)
+      .where(eq(telegramAccounts.userId, userId));
+    return row?.session ?? null;
+  }
+
+  async saveAccount(userId: number, data: Omit<TelegramAccount, 'connectedAt'> & { session: string }) {
+    await this.db
+      .insert(telegramAccounts)
+      .values({ userId, ...data })
+      .onConflictDoUpdate({ target: telegramAccounts.userId, set: { ...data, connectedAt: new Date() } });
+  }
+
+  async deleteAccount(userId: number) {
+    await this.db.delete(telegramAccounts).where(eq(telegramAccounts.userId, userId));
+  }
+
+  listChats(userId: number): Promise<MonitoredChat[]> {
+    return this.db
+      .select(chatColumns)
+      .from(telegramMonitoredChats)
+      .where(eq(telegramMonitoredChats.userId, userId))
+      .orderBy(asc(telegramMonitoredChats.title));
+  }
+
+  async addChat(userId: number, chat: MonitoredChat) {
+    await this.db
+      .insert(telegramMonitoredChats)
+      .values({ userId, ...chat })
+      .onConflictDoUpdate({
+        target: [telegramMonitoredChats.userId, telegramMonitoredChats.chatId],
+        set: { title: chat.title, kind: chat.kind },
+      });
+  }
+
+  async removeChat(userId: number, chatId: string) {
+    await this.db
+      .delete(telegramMonitoredChats)
+      .where(and(eq(telegramMonitoredChats.userId, userId), eq(telegramMonitoredChats.chatId, chatId)));
+  }
+
+  listKeywords(userId: number): Promise<Keyword[]> {
+    return this.db
+      .select(keywordColumns)
+      .from(telegramKeywords)
+      .where(eq(telegramKeywords.userId, userId))
+      .orderBy(asc(telegramKeywords.keyword));
+  }
+
+  async addKeyword(userId: number, keyword: string): Promise<Keyword> {
+    const [created] = await this.db.insert(telegramKeywords).values({ userId, keyword }).returning(keywordColumns);
+    return created;
+  }
+
+  async removeKeyword(userId: number, id: number): Promise<boolean> {
+    const deleted = await this.db
+      .delete(telegramKeywords)
+      .where(and(eq(telegramKeywords.id, id), eq(telegramKeywords.userId, userId)))
+      .returning({ id: telegramKeywords.id });
+    return deleted.length > 0;
+  }
+}

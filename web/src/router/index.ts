@@ -22,6 +22,12 @@ const router = createRouter({
           meta: { title: 'Início' },
         },
         {
+          path: 'telegram',
+          name: 'telegram',
+          component: () => import('@/views/TelegramView.vue'),
+          meta: { title: 'Telegram' },
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),

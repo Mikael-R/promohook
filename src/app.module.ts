@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { AppConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './db/database.module.js';
+import { TelegramModule } from './telegram/telegram.module.js';
 import { UsersModule } from './users/users.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -41,6 +42,7 @@ const webDist = join(import.meta.dirname, '..', 'web', 'dist');
     AuthorizationModule.forRoot(),
     AuthModule,
     UsersModule,
+    TelegramModule,
     // In development the Vite dev server serves the front end.
     ...(existsSync(webDist)
       ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ['/api/{*path}'] })]

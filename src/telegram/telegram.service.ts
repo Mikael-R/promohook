@@ -1,0 +1,152 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { TelegramClient } from 'telegram';
+import { normalizeKeyword } from './keywords.js';
+import { TelegramClients, type DialogChat } from './telegram-clients.service.js';
+import { toHttpError } from './telegram-errors.js';
+import { TelegramLoginService } from './telegram-login.service.js';
+import { TelegramRepository } from './telegram.repository.js';
+
+const UNIQUE_VIOLATION = '23505';
+const DIALOGS_TTL_MS = 60 * 1000;
+
+function isUniqueViolation(error: unknown): boolean {
+  const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
+  return code(error) === UNIQUE_VIOLATION || code((error as { cause?: unknown })?.cause) === UNIQUE_VIOLATION;
+}
+
+export interface ChatOption extends DialogChat {
+  monitored: boolean;
+  /** False when the user left the chat after picking it. */
+  available: boolean;
+}
+
+@Injectable()
+export class TelegramService {
+  private readonly dialogs = new Map<number, { chats: DialogChat[]; loadedAt: number }>();
+
+  constructor(
+    private readonly clients: TelegramClients,
+    private readonly login: TelegramLoginService,
+    private readonly repository: TelegramRepository,
+  ) {}
+
+  async status(userId: number) {
+    const account = this.clients.configured ? await this.repository.findAccount(userId) : null;
+    const online = this.clients.isRunning(userId);
+    if (account && !online) void this.clients.connect(userId).catch(() => undefined);
+    return {
+      configured: this.clients.configured,
+      account: account && { ...account, online },
+      login: this.login.current(userId),
+    };
+  }
+
+  async sendCode(userId: number, phone: string) {
+    this.requireConfigured();
+    if (await this.repository.findAccount(userId)) {
+      throw new ConflictException('Sua conta do Telegram já está conectada. Desconecte antes de trocar');
+    }
+    return this.login.sendCode(userId, phone);
+  }
+
+  async disconnect(userId: number) {
+    await this.login.cancel(userId);
+    await this.clients.logout(userId);
+    this.dialogs.delete(userId);
+  }
+
+  async sendTest(userId: number) {
+    const client = await this.client(userId);
+    try {
+      await this.clients.notify(
+        userId,
+        client,
+        '✅ <b>PromoHook</b>\nTudo certo! É assim que os alertas das suas palavras vão chegar.',
+      );
+    } catch (error) {
+      toHttpError(error);
+    }
+  }
+
+  async listChats(userId: number, refresh: boolean): Promise<ChatOption[]> {
+    const dialogs = await this.loadDialogs(userId, refresh);
+    const monitored = await this.repository.listChats(userId);
+    const monitoredIds = new Set(monitored.map(({ chatId }) => chatId));
+    const dialogIds = new Set(dialogs.map(({ chatId }) => chatId));
+    return [
+      ...dialogs.map((chat) => ({ ...chat, monitored: monitoredIds.has(chat.chatId), available: true })),
+      ...monitored
+        .filter(({ chatId }) => !dialogIds.has(chatId))
+        .map((chat) => ({ ...chat, archived: false, monitored: true, available: false })),
+    ];
+  }
+
+  async monitorChat(userId: number, chatId: string) {
+    const find = (chats: DialogChat[]) => chats.find((chat) => chat.chatId === chatId);
+    const chat = find(await this.loadDialogs(userId, false)) ?? find(await this.loadDialogs(userId, true));
+    if (!chat) throw new NotFoundException('Grupo não encontrado entre as suas conversas do Telegram');
+    await this.repository.addChat(userId, { chatId, title: chat.title, kind: chat.kind });
+    await this.clients.reload(userId);
+  }
+
+  async unmonitorChat(userId: number, chatId: string) {
+    await this.repository.removeChat(userId, chatId);
+    await this.clients.reload(userId);
+  }
+
+  listKeywords(userId: number) {
+    return this.repository.listKeywords(userId);
+  }
+
+  async addKeyword(userId: number, keyword: string) {
+    try {
+      const created = await this.repository.addKeyword(userId, normalizeKeyword(keyword));
+      await this.clients.reload(userId);
+      return created;
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('Esta palavra já está na lista');
+      throw error;
+    }
+  }
+
+  async removeKeyword(userId: number, id: number) {
+    if (!(await this.repository.removeKeyword(userId, id))) throw new NotFoundException('Palavra não encontrada');
+    await this.clients.reload(userId);
+  }
+
+  private requireConfigured() {
+    if (!this.clients.configured) {
+      throw new ServiceUnavailableException('O Telegram não está configurado no servidor (TELEGRAM_API_ID e TELEGRAM_API_HASH)');
+    }
+  }
+
+  private async client(userId: number): Promise<TelegramClient> {
+    this.requireConfigured();
+    let client: TelegramClient | null;
+    try {
+      client = await this.clients.connect(userId);
+    } catch {
+      throw new ServiceUnavailableException('Não foi possível conectar ao Telegram agora. Tente de novo em instantes');
+    }
+    if (!client) throw new ConflictException('Conecte sua conta do Telegram primeiro');
+    return client;
+  }
+
+  private async loadDialogs(userId: number, refresh: boolean) {
+    const cached = this.dialogs.get(userId);
+    if (!refresh && cached && Date.now() - cached.loadedAt < DIALOGS_TTL_MS) return cached.chats;
+    const client = await this.client(userId);
+    try {
+      const chats = await this.clients.listDialogs(client);
+      this.dialogs.set(userId, { chats, loadedAt: Date.now() });
+      return chats;
+    } catch (error) {
+      toHttpError(error);
+    }
+  }
+}

@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { toast } from 'vue-sonner'
+import { LoaderCircleIcon, MegaphoneIcon, RefreshCwIcon, SearchIcon, UsersIcon } from '@lucide/vue'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { ApiError } from '@/lib/api'
+import { telegramApi, type TelegramChat } from '@/lib/telegram'
+
+const chats = ref<TelegramChat[]>([])
+const loading = ref(true)
+const refreshing = ref(false)
+const loadError = ref<string | null>(null)
+const search = ref('')
+const onlyMonitored = ref(false)
+const saving = ref(new Set<string>())
+
+const monitoredCount = computed(() => chats.value.filter((chat) => chat.monitored).length)
+
+const visible = computed(() => {
+  const term = search.value.trim().toLocaleLowerCase('pt-BR')
+  return chats.value.filter(
+    (chat) =>
+      (!onlyMonitored.value || chat.monitored) && (!term || chat.title.toLocaleLowerCase('pt-BR').includes(term)),
+  )
+})
+
+function errorMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : 'Não foi possível conectar ao servidor'
+}
+
+/** Picked chats first, the rest in Telegram's order (most recent activity). Only on load, so rows don't jump. */
+function sortForDisplay(list: TelegramChat[]) {
+  return [...list.filter((chat) => chat.monitored), ...list.filter((chat) => !chat.monitored)]
+}
+
+async function load(refresh = false) {
+  if (refresh) refreshing.value = true
+  else loading.value = true
+  loadError.value = null
+  try {
+    chats.value = sortForDisplay(await telegramApi.chats(refresh))
+  } catch (error) {
+    if (refresh) toast.error(errorMessage(error))
+    else loadError.value = errorMessage(error)
+  } finally {
+    loading.value = false
+    refreshing.value = false
+  }
+}
+
+async function toggle(chat: TelegramChat, monitored: boolean) {
+  saving.value.add(chat.chatId)
+  chat.monitored = monitored
+  try {
+    await (monitored ? telegramApi.monitor(chat.chatId) : telegramApi.unmonitor(chat.chatId))
+    if (!monitored && !chat.available) chats.value = chats.value.filter(({ chatId }) => chatId !== chat.chatId)
+  } catch (error) {
+    chat.monitored = !monitored
+    toast.error(errorMessage(error))
+  } finally {
+    saving.value.delete(chat.chatId)
+  }
+}
+
+onMounted(() => load())
+</script>
+
+<template>
+  <Card>
+    <CardHeader>
+      <CardTitle>Grupos e canais</CardTitle>
+      <CardDescription>
+        {{ monitoredCount === 1 ? '1 monitorado' : `${monitoredCount} monitorados` }}. Pode deixar todos silenciados no
+        Telegram: o aviso chega mesmo assim.
+      </CardDescription>
+      <CardAction>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Recarregar conversas do Telegram"
+          :disabled="loading || refreshing"
+          @click="load(true)"
+        >
+          <RefreshCwIcon :class="{ 'animate-spin': refreshing }" />
+        </Button>
+      </CardAction>
+    </CardHeader>
+    <CardContent class="flex flex-col gap-4">
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <div class="relative flex-1">
+          <SearchIcon
+            class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+          />
+          <Input v-model="search" type="search" placeholder="Buscar grupo" class="pl-8" />
+        </div>
+        <div class="bg-muted flex rounded-lg p-0.5" role="group" aria-label="Filtro">
+          <Button
+            size="sm"
+            :variant="onlyMonitored ? 'ghost' : 'outline'"
+            class="flex-1"
+            :aria-pressed="!onlyMonitored"
+            @click="onlyMonitored = false"
+          >
+            Todos
+          </Button>
+          <Button
+            size="sm"
+            :variant="onlyMonitored ? 'outline' : 'ghost'"
+            class="flex-1"
+            :aria-pressed="onlyMonitored"
+            @click="onlyMonitored = true"
+          >
+            Monitorados
+          </Button>
+        </div>
+      </div>
+
+      <div v-if="loading" class="text-muted-foreground flex items-center justify-center gap-2 py-12 text-sm">
+        <LoaderCircleIcon class="size-4 animate-spin" />
+        Buscando suas conversas no Telegram…
+      </div>
+      <div v-else-if="loadError" class="flex flex-col items-center gap-3 py-8 text-center">
+        <p class="text-destructive text-sm">{{ loadError }}</p>
+        <Button variant="outline" @click="load()">
+          <RefreshCwIcon />
+          Tentar de novo
+        </Button>
+      </div>
+      <p v-else-if="visible.length === 0" class="text-muted-foreground py-12 text-center text-sm">
+        {{
+          search
+            ? 'Nenhum grupo encontrado.'
+            : onlyMonitored
+              ? 'Nenhum grupo monitorado. Ative os grupos de promoção na aba Todos.'
+              : 'Você não participa de nenhum grupo ou canal.'
+        }}
+      </p>
+      <ul v-else class="-mx-2 max-h-[32rem] divide-y overflow-y-auto">
+        <li v-for="chat in visible" :key="chat.chatId">
+          <label class="hover:bg-muted/60 flex cursor-pointer items-center gap-3 rounded-md px-2 py-2.5">
+            <span
+              class="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full"
+              aria-hidden="true"
+            >
+              <MegaphoneIcon v-if="chat.kind === 'channel'" class="size-4" />
+              <UsersIcon v-else class="size-4" />
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="truncate text-sm font-medium">{{ chat.title }}</span>
+              <span class="flex flex-wrap gap-1">
+                <Badge v-if="chat.kind === 'channel'" variant="outline">Canal</Badge>
+                <Badge v-if="chat.archived" variant="outline">Arquivado</Badge>
+                <Badge v-if="!chat.available" variant="destructive">Você saiu deste grupo</Badge>
+              </span>
+            </span>
+            <Switch
+              :model-value="chat.monitored"
+              :disabled="saving.has(chat.chatId)"
+              :aria-label="`Monitorar ${chat.title}`"
+              @update:model-value="toggle(chat, $event)"
+            />
+          </label>
+        </li>
+      </ul>
+    </CardContent>
+  </Card>
+</template>
