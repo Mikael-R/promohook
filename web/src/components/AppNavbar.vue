@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { HomeIcon, LogOutIcon, MenuIcon, UsersIcon, WebhookIcon } from '@lucide/vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { useAuth } from '@/composables/useAuth'
+import { initials } from '@/lib/utils'
+
+const route = useRoute()
+const router = useRouter()
+const { user, logout } = useAuth()
+
+const menuOpen = ref(false)
+
+const links = computed(() => [
+  { name: 'home', label: 'Início', icon: HomeIcon },
+  ...(user.value?.role === 'admin' ? [{ name: 'users', label: 'Usuários', icon: UsersIcon }] : []),
+])
+
+async function onLogout() {
+  logout()
+  await router.replace({ name: 'login' })
+}
+</script>
+
+<template>
+  <header class="bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
+    <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
+      <Sheet v-model:open="menuOpen">
+        <SheetTrigger as-child>
+          <Button variant="ghost" size="icon" class="-ml-2 md:hidden" aria-label="Abrir menu">
+            <MenuIcon />
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="left" class="w-72 gap-0 p-0">
+          <SheetHeader class="border-b p-4">
+            <SheetTitle class="flex items-center gap-2">
+              <span class="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md">
+                <WebhookIcon class="size-4" />
+              </span>
+              PromoHook
+            </SheetTitle>
+            <SheetDescription class="sr-only">Navegação principal</SheetDescription>
+          </SheetHeader>
+          <nav class="flex flex-col gap-1 p-2" aria-label="Principal">
+            <RouterLink
+              v-for="link in links"
+              :key="link.name"
+              :to="{ name: link.name }"
+              class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors"
+              :class="
+                route.name === link.name
+                  ? 'bg-muted text-foreground'
+                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+              "
+              @click="menuOpen = false"
+            >
+              <component :is="link.icon" class="size-4" />
+              {{ link.label }}
+            </RouterLink>
+          </nav>
+        </SheetContent>
+      </Sheet>
+
+      <RouterLink :to="{ name: 'home' }" class="flex items-center gap-2 font-medium">
+        <span class="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md">
+          <WebhookIcon class="size-4" />
+        </span>
+        PromoHook
+      </RouterLink>
+
+      <nav class="ml-6 hidden items-center gap-1 md:flex" aria-label="Principal">
+        <RouterLink
+          v-for="link in links"
+          :key="link.name"
+          :to="{ name: link.name }"
+          class="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+          :class="
+            route.name === link.name
+              ? 'bg-muted text-foreground'
+              : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+          "
+        >
+          <component :is="link.icon" class="size-4" />
+          {{ link.label }}
+        </RouterLink>
+      </nav>
+
+      <div class="ml-auto flex items-center gap-1">
+        <ThemeToggle />
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <Button variant="ghost" class="h-9 gap-2 px-1.5 sm:px-2" aria-label="Menu da conta">
+              <Avatar class="size-7">
+                <AvatarFallback class="text-xs">{{ initials(user?.name ?? '') }}</AvatarFallback>
+              </Avatar>
+              <span class="hidden max-w-40 truncate sm:inline">{{ user?.name }}</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" class="w-56">
+            <DropdownMenuLabel class="flex flex-col gap-0.5">
+              <span class="text-foreground truncate font-medium">{{ user?.name }}</span>
+              <span class="text-muted-foreground truncate text-xs font-normal">{{ user?.email }}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" @select="onLogout">
+              <LogOutIcon />
+              Sair
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  </header>
+</template>

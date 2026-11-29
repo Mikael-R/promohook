@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, UnauthorizedException } from '@nestjs/common';
 import { CurrentUser, Public, TokenService } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import { z } from 'zod';
 import type { User } from '../users/users.repository.js';
 import { CredentialsService } from './credentials.service.js';
@@ -28,6 +29,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @Can.Anyone()
   me(@CurrentUser() user: User) {
     return user;
   }

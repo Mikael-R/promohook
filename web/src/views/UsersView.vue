@@ -1,0 +1,284 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { toast } from 'vue-sonner'
+import {
+  LoaderCircleIcon,
+  PencilIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  Trash2Icon,
+} from '@lucide/vue'
+import UserFormDialog from '@/components/UserFormDialog.vue'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { useAuth } from '@/composables/useAuth'
+import { ApiError } from '@/lib/api'
+import { usersApi, type ManagedUser } from '@/lib/users'
+import { initials } from '@/lib/utils'
+
+const { user: currentUser } = useAuth()
+
+const users = ref<ManagedUser[]>([])
+const loading = ref(true)
+const loadError = ref<string | null>(null)
+const search = ref('')
+
+const formOpen = ref(false)
+const editing = ref<ManagedUser | null>(null)
+
+const deleteOpen = ref(false)
+const deleting = ref<ManagedUser | null>(null)
+const removing = ref(false)
+
+const roleLabel = { admin: 'Administrador', user: 'Usuário' } as const
+const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+
+const filtered = computed(() => {
+  const term = search.value.trim().toLowerCase()
+  if (!term) return users.value
+  return users.value.filter(
+    (user) => user.name.toLowerCase().includes(term) || user.email.toLowerCase().includes(term),
+  )
+})
+
+function errorMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : 'Não foi possível conectar ao servidor'
+}
+
+async function load() {
+  loading.value = true
+  loadError.value = null
+  try {
+    users.value = await usersApi.list()
+  } catch (error) {
+    loadError.value = errorMessage(error)
+  } finally {
+    loading.value = false
+  }
+}
+
+function openCreate() {
+  editing.value = null
+  formOpen.value = true
+}
+
+function openEdit(user: ManagedUser) {
+  editing.value = user
+  formOpen.value = true
+}
+
+function onSaved(saved: ManagedUser) {
+  const index = users.value.findIndex((user) => user.id === saved.id)
+  if (index === -1) {
+    users.value = [...users.value, saved].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+    toast.success('Usuário criado')
+  } else {
+    users.value[index] = saved
+    toast.success('Usuário atualizado')
+  }
+  if (currentUser.value?.id === saved.id) {
+    const { createdAt: _, ...user } = saved
+    currentUser.value = user
+  }
+}
+
+function askDelete(user: ManagedUser) {
+  deleting.value = user
+  deleteOpen.value = true
+}
+
+async function confirmDelete() {
+  if (!deleting.value) return
+  removing.value = true
+  try {
+    await usersApi.remove(deleting.value.id)
+    const id = deleting.value.id
+    users.value = users.value.filter((user) => user.id !== id)
+    toast.success('Usuário excluído')
+    deleteOpen.value = false
+  } catch (error) {
+    toast.error(errorMessage(error))
+  } finally {
+    removing.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Usuários</h1>
+        <p class="text-muted-foreground text-sm">Gerencie quem tem acesso ao PromoHook.</p>
+      </div>
+      <Button size="lg" class="w-full sm:w-auto" @click="openCreate">
+        <PlusIcon />
+        Novo usuário
+      </Button>
+    </div>
+
+    <div class="relative sm:max-w-xs">
+      <SearchIcon class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+      <Input v-model="search" type="search" placeholder="Buscar por nome ou e-mail" class="pl-8" />
+    </div>
+
+    <div v-if="loading" class="text-muted-foreground flex items-center justify-center gap-2 py-16 text-sm">
+      <LoaderCircleIcon class="size-4 animate-spin" />
+      Carregando usuários…
+    </div>
+
+    <Card v-else-if="loadError">
+      <CardContent class="flex flex-col items-center gap-3 py-6 text-center">
+        <p class="text-destructive text-sm">{{ loadError }}</p>
+        <Button variant="outline" @click="load">
+          <RefreshCwIcon />
+          Tentar novamente
+        </Button>
+      </CardContent>
+    </Card>
+
+    <template v-else>
+      <p v-if="filtered.length === 0" class="text-muted-foreground py-16 text-center text-sm">
+        {{ search ? 'Nenhum usuário encontrado.' : 'Nenhum usuário cadastrado.' }}
+      </p>
+
+      <template v-else>
+        <Card class="hidden py-0 md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead class="pl-4">Nome</TableHead>
+                <TableHead>E-mail</TableHead>
+                <TableHead>Perfil</TableHead>
+                <TableHead>Criado em</TableHead>
+                <TableHead class="pr-4 text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow v-for="user in filtered" :key="user.id">
+                <TableCell class="pl-4">
+                  <div class="flex items-center gap-3">
+                    <Avatar class="size-8">
+                      <AvatarFallback class="text-xs">{{ initials(user.name) }}</AvatarFallback>
+                    </Avatar>
+                    <span class="font-medium">{{ user.name }}</span>
+                    <Badge v-if="user.id === currentUser?.id" variant="outline">Você</Badge>
+                  </div>
+                </TableCell>
+                <TableCell class="text-muted-foreground">{{ user.email }}</TableCell>
+                <TableCell>
+                  <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ roleLabel[user.role] }}</Badge>
+                </TableCell>
+                <TableCell class="text-muted-foreground">{{ dateFormat.format(new Date(user.createdAt)) }}</TableCell>
+                <TableCell class="pr-4 text-right">
+                  <div class="flex justify-end gap-1">
+                    <Button variant="ghost" size="icon" :aria-label="`Editar ${user.name}`" @click="openEdit(user)">
+                      <PencilIcon />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="text-destructive hover:text-destructive"
+                      :aria-label="`Excluir ${user.name}`"
+                      :disabled="user.id === currentUser?.id"
+                      @click="askDelete(user)"
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </Card>
+
+        <ul class="flex flex-col gap-3 md:hidden">
+          <li v-for="user in filtered" :key="user.id">
+            <Card class="py-4">
+              <CardContent class="flex items-center gap-3 px-4">
+                <Avatar class="size-10">
+                  <AvatarFallback>{{ initials(user.name) }}</AvatarFallback>
+                </Avatar>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="truncate font-medium">{{ user.name }}</span>
+                    <Badge v-if="user.id === currentUser?.id" variant="outline">Você</Badge>
+                  </div>
+                  <p class="text-muted-foreground truncate text-sm">{{ user.email }}</p>
+                  <div class="mt-1.5 flex items-center gap-2">
+                    <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ roleLabel[user.role] }}</Badge>
+                    <span class="text-muted-foreground text-xs">desde {{ dateFormat.format(new Date(user.createdAt)) }}</span>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <Button variant="ghost" size="icon" :aria-label="`Editar ${user.name}`" @click="openEdit(user)">
+                    <PencilIcon />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="text-destructive hover:text-destructive"
+                    :aria-label="`Excluir ${user.name}`"
+                    :disabled="user.id === currentUser?.id"
+                    @click="askDelete(user)"
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </li>
+        </ul>
+      </template>
+    </template>
+
+    <UserFormDialog
+      v-model:open="formOpen"
+      :user="editing"
+      :current-user-id="currentUser?.id"
+      @saved="onSaved"
+    />
+
+    <AlertDialog v-model:open="deleteOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Excluir usuário?</AlertDialogTitle>
+          <AlertDialogDescription>
+            <strong class="text-foreground">{{ deleting?.name }}</strong> ({{ deleting?.email }}) perderá o acesso. Esta
+            ação não pode ser desfeita.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="removing">Cancelar</AlertDialogCancel>
+          <Button variant="destructive" :disabled="removing" @click="confirmDelete">
+            <LoaderCircleIcon v-if="removing" class="animate-spin" />
+            Excluir
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </div>
+</template>

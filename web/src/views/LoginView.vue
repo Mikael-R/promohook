@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -39,6 +40,9 @@ async function onSubmit() {
 </script>
 
 <template>
+  <div class="fixed top-3 right-4 z-50">
+    <ThemeToggle />
+  </div>
   <main class="bg-muted flex min-h-svh items-center justify-center p-6">
     <div class="flex w-full max-w-sm flex-col gap-6">
       <div class="flex items-center justify-center gap-2 font-medium">

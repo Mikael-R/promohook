@@ -12,20 +12,39 @@ const router = createRouter({
     },
     {
       path: '/',
-      name: 'home',
-      component: () => import('@/views/HomeView.vue'),
+      component: () => import('@/layouts/AppLayout.vue'),
       meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'home',
+          component: () => import('@/views/HomeView.vue'),
+          meta: { title: 'Início' },
+        },
+        {
+          path: 'users',
+          name: 'users',
+          component: () => import('@/views/UsersView.vue'),
+          meta: { title: 'Usuários', requiresAdmin: true },
+        },
+      ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
 router.beforeEach(async (to) => {
-  const signedIn = await useAuth().restore()
+  const { restore, user } = useAuth()
+  const signedIn = await restore()
   if (to.meta.requiresAuth && !signedIn) {
     return { name: 'login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} }
   }
   if (to.meta.guestOnly && signedIn) return { name: 'home' }
+  if (to.meta.requiresAdmin && user.value?.role !== 'admin') return { name: 'home' }
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} · PromoHook` : 'PromoHook'
 })
 
 export default router

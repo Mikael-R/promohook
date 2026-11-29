@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import ThemeToggle from '@/components/ThemeToggle.vue'
+import { Toaster } from '@/components/ui/sonner'
 </script>
 
 <template>
-  <div class="fixed top-3 right-4 z-50">
-    <ThemeToggle />
-  </div>
   <RouterView />
+  <Toaster position="bottom-right" />
 </template>
