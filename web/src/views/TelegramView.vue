@@ -62,6 +62,11 @@ async function sendTest() {
   }
 }
 
+async function onDisconnected(message: string) {
+  toast.error(message)
+  await load()
+}
+
 async function disconnect() {
   disconnecting.value = true
   try {
@@ -170,7 +175,7 @@ onUnmounted(() => clearTimeout(pollTimer))
 
       <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <TelegramKeywordsCard />
-        <TelegramChatsCard />
+        <TelegramChatsCard @disconnected="onDisconnected" />
       </div>
     </template>
 

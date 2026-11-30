@@ -10,7 +10,7 @@ import type { TelegramClient } from 'telegram';
 import { normalizeKeyword } from './keywords.js';
 import { BotApiError, TelegramBot } from './telegram-bot.service.js';
 import { TelegramClients, type DialogChat } from './telegram-clients.service.js';
-import { toHttpError } from './telegram-errors.js';
+import { isSessionRevoked, toHttpError } from './telegram-errors.js';
 import { TelegramLoginService } from './telegram-login.service.js';
 import { TelegramRepository } from './telegram.repository.js';
 
@@ -93,7 +93,8 @@ export class TelegramService {
       if (error instanceof BotApiError) {
         throw new BadGatewayException(t('errors.telegram.botRejected', { args: { message: error.message } }));
       }
-      toHttpError(error);
+      await this.sessionEnded(userId, error);
+      throw error;
     }
   }
 
@@ -116,7 +117,12 @@ export class TelegramService {
     if (!chat) throw new NotFoundException(t('errors.telegram.chatNotFound'));
     await this.repository.addChat(userId, { chatId, title: chat.title, kind: chat.kind });
     // The messages already in the chat are not alerts. Only what arrives after this.
-    await this.clients.markCaughtUp(userId, chatId);
+    try {
+      await this.clients.markCaughtUp(userId, chatId);
+    } catch (error) {
+      await this.sessionEnded(userId, error);
+      throw error;
+    }
     await this.clients.reload(userId);
   }
 
@@ -163,16 +169,28 @@ export class TelegramService {
     return client;
   }
 
+  /** A dead Telegram session is a 409, and the linked account is removed so the client isn't reused. */
+  private async sessionEnded(userId: number, error: unknown): Promise<never> {
+    if (await this.clients.dropIfRevoked(userId, error)) {
+      this.dialogs.delete(userId);
+      throw new ConflictException(t('errors.telegram.sessionRevoked'));
+    }
+    toHttpError(error);
+  }
+
   private async loadDialogs(userId: number, refresh: boolean) {
     const cached = this.dialogs.get(userId);
-    if (!refresh && cached && Date.now() - cached.loadedAt < DIALOGS_TTL_MS) return cached.chats;
+    if (!refresh && cached && this.clients.isRunning(userId) && Date.now() - cached.loadedAt < DIALOGS_TTL_MS) {
+      return cached.chats;
+    }
     const client = await this.client(userId);
     try {
       const chats = await this.clients.listDialogs(client);
       this.dialogs.set(userId, { chats, loadedAt: Date.now() });
       return chats;
     } catch (error) {
-      toHttpError(error);
+      await this.sessionEnded(userId, error);
+      throw error;
     }
   }
 }

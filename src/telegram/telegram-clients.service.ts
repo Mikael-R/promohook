@@ -138,6 +138,23 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     return this.monitors.has(userId);
   }
 
+  /**
+   * Telegram rejected the auth key (the session was terminated, or it never belonged to this
+   * connection). Forgets the linked account so the next call doesn't keep using it.
+   */
+  async dropIfRevoked(userId: number, error: unknown) {
+    if (!isSessionRevoked(error)) return false;
+    const running = this.monitors.has(userId);
+    const stored = await this.repository.findSession(userId);
+    if (!running && !stored) return true;
+    this.logger.warn(
+      `Sessão do Telegram do usuário ${userId} foi encerrada (${rpcErrorMessage(error)}): conta desconectada`,
+    );
+    await this.stop(userId);
+    if (stored) await this.repository.deleteAccount(userId);
+    return true;
+  }
+
   private async resume(userId: number): Promise<TelegramClient | null> {
     const stored = await this.repository.findSession(userId);
     if (!stored) return null;
@@ -155,13 +172,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
       await client.getMe();
     } catch (error) {
       await client.destroy().catch(() => undefined);
-      if (isSessionRevoked(error)) {
-        this.logger.warn(
-          `Sessão do Telegram do usuário ${userId} foi encerrada (${rpcErrorMessage(error)}): conta desconectada`,
-        );
-        await this.repository.deleteAccount(userId);
-        return null;
-      }
+      if (await this.dropIfRevoked(userId, error)) return null;
       this.logger.error(`Não foi possível conectar o Telegram do usuário ${userId}: ${(error as Error).message}`);
       throw error;
     }
@@ -261,6 +272,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
       const latest = await monitor.client.getMessages(chatId, { limit: 1 });
       await this.advance(userId, chatId, latest[0]?.id ?? 0);
     } catch (error) {
+      if (await this.dropIfRevoked(userId, error)) throw error;
       this.logger.warn(`Não foi possível marcar o chat ${chatId} como em dia: ${(error as Error).message}`);
     }
   }
@@ -293,13 +305,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
         await monitor.client.invoke(new Api.contacts.Unblock({ id: username })).catch(() => undefined);
         await monitor.client.sendMessage(username, { message: '/start' });
       } catch (startError) {
-        if (isSessionRevoked(startError)) {
-          this.logger.warn(
-            `Sessão do Telegram do usuário ${userId} foi encerrada (${rpcErrorMessage(startError)}): conta desconectada`,
-          );
-          await this.stop(userId);
-          await this.repository.deleteAccount(userId);
-        }
+        await this.dropIfRevoked(userId, startError);
         throw startError;
       }
       await this.bot.sendMessage(monitor.selfId, html);
@@ -327,11 +333,11 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
         await this.syncChat(userId, chatId);
       }
     } catch (error) {
+      if (await this.dropIfRevoked(userId, error)) return;
       const wait = error instanceof errors.FloodWaitError ? ` (esperar ${error.seconds}s)` : '';
       this.logger.warn(`Falha ao buscar mensagens do usuário ${userId}${wait}: ${(error as Error).message}`);
     } finally {
-      const current = this.monitors.get(userId);
-      if (current) current.syncing = false;
+      if (this.monitors.get(userId) === monitor) monitor.syncing = false;
     }
   }
 
@@ -346,7 +352,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
         ? await this.recentMessages(monitor, chatId)
         : await monitor.client.getMessages(chatId, { minId: cursor ?? 0, limit: 50, reverse: true });
     } catch (error) {
-      if (error instanceof errors.FloodWaitError) throw error;
+      if (error instanceof errors.FloodWaitError || isSessionRevoked(error)) throw error;
       this.logger.warn(`Não foi possível ler "${monitor.chats.get(chatId)}" do usuário ${userId}: ${(error as Error).message}`);
       return;
     }

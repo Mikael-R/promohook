@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { telegramApi, type TelegramChat } from '@/lib/telegram'
 
+const emit = defineEmits<{ disconnected: [message: string] }>()
 const { t, locale } = useI18n()
 const chats = ref<TelegramChat[]>([])
 const loading = ref(true)
@@ -43,8 +45,10 @@ async function load(refresh = false) {
   try {
     chats.value = sortForDisplay(await telegramApi.chats(refresh))
   } catch (error) {
-    if (refresh) toast.error(errorMessage(error))
-    else loadError.value = errorMessage(error)
+    const message = errorMessage(error)
+    if (error instanceof ApiError && error.status === 409) emit('disconnected', message)
+    else if (refresh) toast.error(message)
+    else loadError.value = message
   } finally {
     loading.value = false
     refreshing.value = false
@@ -59,7 +63,9 @@ async function toggle(chat: TelegramChat, monitored: boolean) {
     if (!monitored && !chat.available) chats.value = chats.value.filter(({ chatId }) => chatId !== chat.chatId)
   } catch (error) {
     chat.monitored = !monitored
-    toast.error(errorMessage(error))
+    const message = errorMessage(error)
+    if (error instanceof ApiError && error.status === 409) emit('disconnected', message)
+    else toast.error(message)
   } finally {
     saving.value.delete(chat.chatId)
   }

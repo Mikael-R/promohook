@@ -17,6 +17,7 @@
     "notConfigured": "O Telegram não está configurado no servidor (TELEGRAM_API_ID, TELEGRAM_API_HASH e TELEGRAM_BOT_TOKEN)",
     "unavailable": "Não foi possível conectar ao Telegram agora. Tente de novo em instantes",
     "connectFirst": "Conecte sua conta do Telegram primeiro",
+    "sessionRevoked": "A sessão do Telegram foi encerrada. Conecte a conta de novo",
     "phoneInvalid": "Número de telefone inválido. Use o formato internacional, ex.: +55 11 91234-5678",
     "phoneBanned": "Este número está banido do Telegram",
     "phoneFlood": "Muitas tentativas com este número. Tente mais tarde",
