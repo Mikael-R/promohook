@@ -18,6 +18,12 @@ import {
 } from './telegram.schemas.js';
 import { TelegramService } from './telegram.service.js';
 
+/**
+ * The photo URLs do not include the account, so a cached response would show
+ * the previous account's picture after a sign-out.
+ */
+const PHOTO_HEADERS = { 'Cache-Control': 'private, no-store' };
+
 /** Each user manages only their own Telegram account, chats and keywords. */
 @Controller('telegram')
 @Can.Anyone()
@@ -66,9 +72,9 @@ export class TelegramController {
   @Get('account/photo')
   async accountPhoto(@CurrentUser() user: User) {
     const photo = await this.telegram.accountPhoto(user.id);
-    if (!photo) return new Response(null, { status: 404 });
+    if (!photo) return new Response(null, { status: 404, headers: PHOTO_HEADERS });
     return new Response(new Uint8Array(photo), {
-      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' },
+      headers: { ...PHOTO_HEADERS, 'Content-Type': 'image/jpeg' },
     });
   }
 
@@ -86,9 +92,9 @@ export class TelegramController {
   @Get('chats/:chatId/photo')
   async chatPhoto(@CurrentUser() user: User, @Param('chatId', { schema: chatIdSchema }) chatId: string) {
     const photo = await this.telegram.chatPhoto(user.id, chatId);
-    if (!photo) return new Response(null, { status: 404 });
+    if (!photo) return new Response(null, { status: 404, headers: PHOTO_HEADERS });
     return new Response(new Uint8Array(photo), {
-      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' },
+      headers: { ...PHOTO_HEADERS, 'Content-Type': 'image/jpeg' },
     });
   }
 

@@ -46,7 +46,9 @@ async function photo(path: string) {
   const headers = new Headers()
   const token = tokenStorage.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
-  const response = await fetch(path, { headers })
+  // The photo URL does not include the account, so a cached response would
+  // keep showing the previous account's picture after a sign-out.
+  const response = await fetch(path, { headers, cache: 'no-store' })
   if (response.status === 404) return null
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null
