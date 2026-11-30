@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
+import { TelegramService, type TelegramConnection } from '../telegram/telegram.service.js';
 import type { CreateUser, UpdateUser } from './users.schemas.js';
-import { UsersRepository, type User } from './users.repository.js';
+import { UsersRepository, type User, type UserDetails } from './users.repository.js';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -10,21 +11,29 @@ function isUniqueViolation(error: unknown): boolean {
   return code(error) === UNIQUE_VIOLATION || code((error as { cause?: unknown })?.cause) === UNIQUE_VIOLATION;
 }
 
+/** An external account the user linked, one per service. */
+export type UserConnection = { service: 'telegram' } & TelegramConnection;
+
+export interface ManagedUser extends UserDetails {
+  connections: UserConnection[];
+}
+
 @Injectable()
 export class UsersService {
   constructor(
     private readonly users: UsersRepository,
     private readonly passwordHasher: PasswordHasher,
+    private readonly telegram: TelegramService,
   ) {}
 
-  list() {
-    return this.users.list();
+  async list() {
+    return this.withConnections(await this.users.list());
   }
 
-  async create({ password, ...data }: CreateUser) {
+  async create({ password, ...data }: CreateUser): Promise<ManagedUser> {
     const passwordHash = await this.passwordHasher.hash(password);
     try {
-      return await this.users.create({ ...data, passwordHash });
+      return { ...(await this.users.create({ ...data, passwordHash })), connections: [] };
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('Já existe um usuário com este e-mail');
       throw error;
@@ -36,18 +45,30 @@ export class UsersService {
       throw new BadRequestException('Você não pode remover seu próprio acesso de administrador');
     }
     const changes = password ? { ...data, passwordHash: await this.passwordHasher.hash(password) } : data;
+    let user: UserDetails | null;
     try {
-      const user = await this.users.update(id, changes);
-      if (!user) throw new NotFoundException('Usuário não encontrado');
-      return user;
+      user = await this.users.update(id, changes);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('Já existe um usuário com este e-mail');
       throw error;
     }
+    if (!user) throw new NotFoundException('Usuário não encontrado');
+    const [updated] = await this.withConnections([user]);
+    return updated;
   }
 
   async delete(actor: User, id: number) {
     if (actor.id === id) throw new BadRequestException('Você não pode excluir a si mesmo');
     if (!(await this.users.delete(id))) throw new NotFoundException('Usuário não encontrado');
+  }
+
+  private async withConnections(users: UserDetails[]): Promise<ManagedUser[]> {
+    const telegram = await this.telegram.connections(users.map(({ id }) => id));
+    return users.map((user) => {
+      const connections: UserConnection[] = [];
+      const account = telegram.get(user.id);
+      if (account) connections.push({ service: 'telegram', ...account });
+      return { ...user, connections };
+    });
   }
 }

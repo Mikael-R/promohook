@@ -9,6 +9,7 @@ import {
   SearchIcon,
   Trash2Icon,
 } from '@lucide/vue'
+import UserConnections from '@/components/UserConnections.vue'
 import UserFormDialog from '@/components/UserFormDialog.vue'
 import {
   AlertDialog,
@@ -98,7 +99,7 @@ function onSaved(saved: ManagedUser) {
     toast.success('Usuário atualizado')
   }
   if (currentUser.value?.id === saved.id) {
-    const { createdAt: _, ...user } = saved
+    const { createdAt: _, connections: __, ...user } = saved
     currentUser.value = user
   }
 }
@@ -173,6 +174,7 @@ onMounted(load)
                 <TableHead class="pl-4">Nome</TableHead>
                 <TableHead>E-mail</TableHead>
                 <TableHead>Perfil</TableHead>
+                <TableHead>Conexões</TableHead>
                 <TableHead>Criado em</TableHead>
                 <TableHead class="pr-4 text-right">Ações</TableHead>
               </TableRow>
@@ -191,6 +193,9 @@ onMounted(load)
                 <TableCell class="text-muted-foreground">{{ user.email }}</TableCell>
                 <TableCell>
                   <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ roleLabel[user.role] }}</Badge>
+                </TableCell>
+                <TableCell>
+                  <UserConnections :connections="user.connections" />
                 </TableCell>
                 <TableCell class="text-muted-foreground">{{ dateFormat.format(new Date(user.createdAt)) }}</TableCell>
                 <TableCell class="pr-4 text-right">
@@ -232,6 +237,7 @@ onMounted(load)
                     <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ roleLabel[user.role] }}</Badge>
                     <span class="text-muted-foreground text-xs">desde {{ dateFormat.format(new Date(user.createdAt)) }}</span>
                   </div>
+                  <UserConnections :connections="user.connections" class="mt-1.5" />
                 </div>
                 <div class="flex flex-col gap-1">
                   <Button variant="ghost" size="icon" :aria-label="`Editar ${user.name}`" @click="openEdit(user)">

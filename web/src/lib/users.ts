@@ -1,8 +1,21 @@
 import { api } from '@/lib/api'
 import type { User } from '@/composables/useAuth'
 
+export type ConnectionService = 'telegram'
+
+/** An external account the user linked, one per service. */
+export interface UserConnection {
+  service: ConnectionService
+  /** How the linked account shows up, like @username. */
+  account: string
+  connectedAt: string
+  /** False while the server isn't connected to the service for this account. */
+  online: boolean
+}
+
 export interface ManagedUser extends User {
   createdAt: string
+  connections: UserConnection[]
 }
 
 export interface UserInput {

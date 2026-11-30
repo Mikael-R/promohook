@@ -10,5 +10,6 @@ import { TelegramService } from './telegram.service.js';
 @Module({
   controllers: [TelegramController],
   providers: [TelegramRepository, SessionCipher, TelegramBot, TelegramClients, TelegramLoginService, TelegramService],
+  exports: [TelegramService],
 })
 export class TelegramModule {}

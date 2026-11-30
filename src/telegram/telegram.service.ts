@@ -27,6 +27,14 @@ export interface ChatOption extends DialogChat {
   available: boolean;
 }
 
+export interface TelegramConnection {
+  /** How the linked account shows up: @username, or the name when it has none. */
+  account: string;
+  connectedAt: Date;
+  /** False while the server isn't connected to Telegram for this account. */
+  online: boolean;
+}
+
 @Injectable()
 export class TelegramService {
   private readonly dialogs = new Map<number, { chats: DialogChat[]; loadedAt: number }>();
@@ -49,6 +57,17 @@ export class TelegramService {
       account: account && { ...account, online },
       login: this.login.current(userId),
     };
+  }
+
+  /** The linked accounts of these users, keyed by user id. Doesn't reconnect the ones that are offline. */
+  async connections(userIds: number[]): Promise<Map<number, TelegramConnection>> {
+    const accounts = await this.repository.listAccounts(userIds);
+    return new Map(
+      accounts.map(({ userId, name, username, connectedAt }) => [
+        userId,
+        { account: username ? `@${username}` : name, connectedAt, online: this.clients.isRunning(userId) },
+      ]),
+    );
   }
 
   async sendCode(userId: number, phone: string) {

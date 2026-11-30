@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../db/database.module.js';
 import { telegramAccounts, telegramKeywords, telegramMonitoredChats } from '../db/schema.js';
 
@@ -51,6 +51,14 @@ export class TelegramRepository {
   async findAccount(userId: number): Promise<TelegramAccount | null> {
     const [account] = await this.db.select(accountColumns).from(telegramAccounts).where(eq(telegramAccounts.userId, userId));
     return account ?? null;
+  }
+
+  listAccounts(userIds: number[]): Promise<(TelegramAccount & { userId: number })[]> {
+    if (userIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select({ userId: telegramAccounts.userId, ...accountColumns })
+      .from(telegramAccounts)
+      .where(inArray(telegramAccounts.userId, userIds));
   }
 
   async listUserIds(): Promise<number[]> {
