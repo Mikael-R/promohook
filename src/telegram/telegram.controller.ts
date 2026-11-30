@@ -63,6 +63,15 @@ export class TelegramController {
     return this.telegram.disconnect(user.id);
   }
 
+  @Get('account/photo')
+  async accountPhoto(@CurrentUser() user: User) {
+    const photo = await this.telegram.accountPhoto(user.id);
+    if (!photo) return new Response(null, { status: 404 });
+    return new Response(new Uint8Array(photo), {
+      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' },
+    });
+  }
+
   @Post('test')
   @HttpCode(204)
   sendTest(@CurrentUser() user: User) {

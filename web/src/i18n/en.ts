@@ -95,7 +95,7 @@ export const en = {
     testSent: 'Test sent',
     testSentDescription: "Check the chat with {'@'}{bot}.",
     disconnected: 'Telegram disconnected',
-    monitoring: 'Monitoring',
+    monitoring: 'Connected',
     connecting: 'Connecting',
     sendTest: 'Send test',
     disconnect: 'Disconnect',

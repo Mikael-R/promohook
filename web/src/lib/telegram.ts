@@ -42,6 +42,20 @@ export interface Keyword {
 
 const json = (data: unknown) => JSON.stringify(data)
 
+async function photo(path: string) {
+  const headers = new Headers()
+  const token = tokenStorage.get()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(path, { headers })
+  if (response.status === 404) return null
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null
+    const message = Array.isArray(body?.message) ? body.message.join(', ') : body?.message
+    throw new ApiError(response.status, typeof message === 'string' ? message : '')
+  }
+  return response.blob()
+}
+
 export const telegramApi = {
   status: () => api<TelegramStatus>('/telegram'),
   sendCode: (phone: string) => api<LoginStep>('/telegram/login/code', { method: 'POST', body: json({ phone }) }),
@@ -54,19 +68,8 @@ export const telegramApi = {
   sendTest: () => api<null>('/telegram/test', { method: 'POST' }),
 
   chats: (refresh = false) => api<TelegramChat[]>(`/telegram/chats${refresh ? '?refresh=true' : ''}`),
-  chatPhoto: async (chatId: string) => {
-    const headers = new Headers()
-    const token = tokenStorage.get()
-    if (token) headers.set('Authorization', `Bearer ${token}`)
-    const response = await fetch(`/api/telegram/chats/${encodeURIComponent(chatId)}/photo`, { headers })
-    if (response.status === 404) return null
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null
-      const message = Array.isArray(body?.message) ? body.message.join(', ') : body?.message
-      throw new ApiError(response.status, typeof message === 'string' ? message : '')
-    }
-    return response.blob()
-  },
+  accountPhoto: () => photo('/api/telegram/account/photo'),
+  chatPhoto: (chatId: string) => photo(`/api/telegram/chats/${encodeURIComponent(chatId)}/photo`),
   monitor: (chatId: string) => api<null>(`/telegram/chats/${chatId}/monitor`, { method: 'PUT' }),
   unmonitor: (chatId: string) => api<null>(`/telegram/chats/${chatId}/monitor`, { method: 'DELETE' }),
 

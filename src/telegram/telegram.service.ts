@@ -133,6 +133,16 @@ export class TelegramService {
     await this.clients.reload(userId);
   }
 
+  async accountPhoto(userId: number): Promise<Buffer | null> {
+    const client = await this.client(userId);
+    try {
+      return await this.clients.downloadSelfPhoto(client);
+    } catch (error) {
+      await this.sessionEnded(userId, error);
+      throw error;
+    }
+  }
+
   async chatPhoto(userId: number, chatId: string): Promise<Buffer | null> {
     const client = await this.client(userId);
     try {

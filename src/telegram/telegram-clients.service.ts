@@ -85,6 +85,10 @@ function chatPhotoId(entity: Api.TypeUser | Api.TypeChat | undefined): string | 
   return entity.photo instanceof Api.ChatPhoto ? entity.photo.photoId.toString() : null;
 }
 
+function userPhotoId(user: Api.User): string | null {
+  return user.photo instanceof Api.UserProfilePhoto ? user.photo.photoId.toString() : null;
+}
+
 /** Keeps one connected Telegram client per user that linked an account, and notifies on keyword matches. */
 @Injectable()
 export class TelegramClients implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -332,13 +336,25 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     }
     const photoId = chatPhotoId(entity);
     if (!photoId) return null;
+    return this.cachedPhoto(photoId, () => this.fetchChatPhoto(client, entity, photoId));
+  }
+
+  /** The signed-in account's small profile photo, or null when it has none. Cached by photo id. */
+  async downloadSelfPhoto(client: TelegramClient): Promise<Buffer | null> {
+    const me = await client.getMe();
+    const photoId = userPhotoId(me);
+    if (!photoId) return null;
+    return this.cachedPhoto(photoId, () => this.fetchChatPhoto(client, me, photoId));
+  }
+
+  private cachedPhoto(photoId: string, load: () => Promise<Buffer | null>) {
     const cached = this.photos.get(photoId);
     if (cached) return cached;
     const pending = this.photoLoads.get(photoId);
     if (pending) return pending;
-    const load = this.fetchChatPhoto(client, entity, photoId).finally(() => this.photoLoads.delete(photoId));
-    this.photoLoads.set(photoId, load);
-    return load;
+    const promise = load().finally(() => this.photoLoads.delete(photoId));
+    this.photoLoads.set(photoId, promise);
+    return promise;
   }
 
   private async fetchChatPhoto(client: TelegramClient, entity: Api.TypeUser | Api.TypeChat, photoId: string) {

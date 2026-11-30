@@ -97,7 +97,7 @@ export const pt: Messages = {
     testSent: 'Teste enviado',
     testSentDescription: "Confira a conversa com {'@'}{bot}.",
     disconnected: 'Telegram desconectado',
-    monitoring: 'Monitorando',
+    monitoring: 'Conectado',
     connecting: 'Conectando',
     sendTest: 'Enviar teste',
     disconnect: 'Desconectar',

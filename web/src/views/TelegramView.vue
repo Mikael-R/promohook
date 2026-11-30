@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { BellRingIcon, LoaderCircleIcon, LogOutIcon, RefreshCwIcon } from '@lucide/vue'
@@ -15,12 +15,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { errorMessage } from '@/lib/errors'
-import { telegramApi, type TelegramStatus } from '@/lib/telegram'
+import { formatPhone } from '@/lib/phone'
+import { telegramApi, type TelegramAccount, type TelegramStatus } from '@/lib/telegram'
 import { initials } from '@/lib/utils'
 
 const { t } = useI18n()
@@ -30,14 +31,63 @@ const loadError = ref<string | null>(null)
 const testing = ref(false)
 const disconnectOpen = ref(false)
 const disconnecting = ref(false)
+const photoUrl = ref<string | null>(null)
+let photoFor: string | null = null
+let photoMissing = false
+let photoLoading = false
 let pollTimer: ReturnType<typeof setTimeout> | undefined
+
+const accountLine = computed(() => {
+  const account = status.value?.account
+  if (!account) return ''
+  const phone = account.phone ? formatPhone(account.phone.replace(/\D/g, '')) : null
+  return [account.username && `@${account.username}`, phone].filter(Boolean).join(' · ')
+})
+
+function clearPhoto() {
+  if (photoUrl.value) URL.revokeObjectURL(photoUrl.value)
+  photoUrl.value = null
+  photoFor = null
+  photoMissing = false
+  photoLoading = false
+}
+
+async function loadPhoto(account: TelegramAccount) {
+  if (photoFor === account.telegramUserId && (photoUrl.value || photoMissing || photoLoading)) return
+  if (photoUrl.value) URL.revokeObjectURL(photoUrl.value)
+  photoUrl.value = null
+  photoMissing = false
+  const userId = account.telegramUserId
+  photoFor = userId
+  photoLoading = true
+  let failed = false
+  try {
+    const blob = await telegramApi.accountPhoto()
+    if (photoFor !== userId) return
+    if (!blob) {
+      photoMissing = true
+      return
+    }
+    photoUrl.value = URL.createObjectURL(blob)
+  } catch {
+    failed = true
+  } finally {
+    if (photoFor === userId) {
+      photoLoading = false
+      if (failed) photoFor = null
+    }
+  }
+}
 
 async function load() {
   clearTimeout(pollTimer)
   loadError.value = null
   try {
     status.value = await telegramApi.status()
-    if (status.value.account && !status.value.account.online) pollTimer = setTimeout(load, 5000)
+    if (status.value.account) {
+      void loadPhoto(status.value.account)
+      if (!status.value.account.online) pollTimer = setTimeout(load, 5000)
+    } else clearPhoto()
   } catch (error) {
     loadError.value = errorMessage(error)
   } finally {
@@ -82,7 +132,10 @@ async function disconnect() {
 }
 
 onMounted(load)
-onUnmounted(() => clearTimeout(pollTimer))
+onUnmounted(() => {
+  clearTimeout(pollTimer)
+  clearPhoto()
+})
 </script>
 
 <template>
@@ -132,6 +185,7 @@ onUnmounted(() => clearTimeout(pollTimer))
         <CardContent class="flex flex-col gap-4 px-4 sm:flex-row sm:items-center">
           <div class="flex min-w-0 flex-1 items-center gap-3">
             <Avatar class="size-10">
+              <AvatarImage v-if="photoUrl" :src="photoUrl" :alt="status.account.name" />
               <AvatarFallback>{{ initials(status.account.name) }}</AvatarFallback>
             </Avatar>
             <div class="min-w-0">
@@ -146,9 +200,7 @@ onUnmounted(() => clearTimeout(pollTimer))
                   {{ t('telegram.connecting') }}
                 </Badge>
               </div>
-              <p class="text-muted-foreground truncate text-sm">
-                {{ [status.account.username && `@${status.account.username}`, status.account.phone && `+${status.account.phone}`].filter(Boolean).join(' · ') }}
-              </p>
+              <p v-if="accountLine" class="text-muted-foreground truncate text-sm">{{ accountLine }}</p>
             </div>
           </div>
           <div class="flex gap-2">
