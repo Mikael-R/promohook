@@ -95,7 +95,7 @@ export const pt: Messages = {
       'Crie um app em {apps} e um bot com o {bot}, e defina {apiId}, {apiHash} e {botToken} no {env}.',
     connected: 'Telegram conectado',
     testSent: 'Teste enviado',
-    testSentDescription: 'Confira a conversa com @{bot}.',
+    testSentDescription: "Confira a conversa com {'@'}{bot}.",
     disconnected: 'Telegram desconectado',
     monitoring: 'Monitorando',
     connecting: 'Conectando',

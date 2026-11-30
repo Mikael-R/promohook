@@ -115,6 +115,21 @@ export class TelegramRepository {
       .where(and(eq(telegramMonitoredChats.userId, userId), eq(telegramMonitoredChats.chatId, chatId)));
   }
 
+  /** Null until that chat has been read once. */
+  async listCursors(userId: number): Promise<{ chatId: string; lastMessageId: number | null }[]> {
+    return this.db
+      .select({ chatId: telegramMonitoredChats.chatId, lastMessageId: telegramMonitoredChats.lastMessageId })
+      .from(telegramMonitoredChats)
+      .where(eq(telegramMonitoredChats.userId, userId));
+  }
+
+  async setCursor(userId: number, chatId: string, lastMessageId: number) {
+    await this.db
+      .update(telegramMonitoredChats)
+      .set({ lastMessageId })
+      .where(and(eq(telegramMonitoredChats.userId, userId), eq(telegramMonitoredChats.chatId, chatId)));
+  }
+
   listKeywords(userId: number): Promise<Keyword[]> {
     return this.db
       .select(keywordColumns)

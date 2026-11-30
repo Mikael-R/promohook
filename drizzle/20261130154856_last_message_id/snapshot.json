@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f88cd065-b97c-4b7f-b158-5d10f04b6ee5",
+  "prevIds": [
+    "f71d2371-fd59-45b1-9bab-a9556671e2b0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "telegram_monitored_chats",
+        "last_message_id"
+      ],
+      "writes": [
+        "s|col|public.telegram_monitored_chats.last_message_id",
+        "n|col|public.telegram_monitored_chats.last_message_id",
+        "e|col|public.telegram_monitored_chats.last_message_id"
+      ],
+      "reads": [
+        "n|tbl|public.telegram_monitored_chats",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "telegram_monitored_chats",
+        "name": "last_message_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

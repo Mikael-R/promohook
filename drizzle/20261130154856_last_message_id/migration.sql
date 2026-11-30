@@ -1,0 +1,1 @@
+ALTER TABLE "telegram_monitored_chats" ADD COLUMN "last_message_id" integer;

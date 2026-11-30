@@ -38,6 +38,8 @@ export const telegramMonitoredChats = pgTable(
     chatId: text('chat_id').notNull(),
     title: text().notNull(),
     kind: telegramChatKind().notNull(),
+    /** Highest message id already considered. Null until the first read of this chat. */
+    lastMessageId: integer('last_message_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.chatId] })],

@@ -93,7 +93,7 @@ export const en = {
       'Create an app at {apps} and a bot with {bot}, then set {apiId}, {apiHash} and {botToken} in {env}.',
     connected: 'Telegram connected',
     testSent: 'Test sent',
-    testSentDescription: 'Check the chat with @{bot}.',
+    testSentDescription: "Check the chat with {'@'}{bot}.",
     disconnected: 'Telegram disconnected',
     monitoring: 'Monitoring',
     connecting: 'Connecting',

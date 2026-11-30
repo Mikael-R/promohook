@@ -1,8 +1,8 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { I18nService } from '@nestjs/i18n';
-import { Api, TelegramClient } from 'telegram';
-import { NewMessage, type NewMessageEvent } from 'telegram/events/index.js';
+import { Api, TelegramClient, errors } from 'telegram';
+import { NewMessage, Raw, type NewMessageEvent } from 'telegram/events/index.js';
 import { LogLevel, Logger as GramLogger } from 'telegram/extensions/Logger.js';
 import { StringSession } from 'telegram/sessions/index.js';
 import type { Env } from '../config/env.js';
@@ -13,6 +13,16 @@ import { isSessionRevoked, rpcErrorMessage } from './telegram-errors.js';
 import { TelegramRepository, type ChatKind } from './telegram.repository.js';
 
 const MAX_TEXT_LENGTH = 3000;
+/** How often monitored chats are read. The live event is faster when it arrives; this catches what it misses. */
+const SYNC_INTERVAL_MS = 15_000;
+/**
+ * A chat that was already monitored (no cursor yet) alerts matches from this window only,
+ * so turning the server on does not replay a channel's whole history.
+ */
+const FIRST_SYNC_LOOKBACK_SECONDS = 12 * 60 * 60;
+/** How many messages the first read walks back while they are still inside the lookback window. */
+const FIRST_SYNC_PAGE = 100;
+const FIRST_SYNC_PAGES = 5;
 
 export interface DialogChat {
   chatId: string;
@@ -27,7 +37,21 @@ interface Monitor {
   selfId: string;
   /** chatId → title of the chats the user picked. */
   chats: Map<string, string>;
+  /** chatId → highest message id already considered. Null until the first read. */
+  cursors: Map<string, number | null>;
+  /** chatId:messageId of alerts already sent, so the live event and the poll don't both send. */
+  seen: Set<string>;
   match: KeywordMatcher;
+  dialogsLoaded: boolean;
+  syncing: boolean;
+  timer?: ReturnType<typeof setInterval>;
+}
+
+interface IncomingMessage {
+  id: number;
+  chatId?: { toString(): string } | null;
+  message?: string;
+  date?: number;
 }
 
 function escapeHtml(text: string) {
@@ -148,12 +172,32 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
   /** Starts monitoring with a signed-in client, replacing the user's previous one. */
   async start(userId: number, client: TelegramClient) {
     const previous = this.monitors.get(userId);
+    if (previous) clearInterval(previous.timer);
     if (previous && previous.client !== client) await previous.client.destroy().catch(() => undefined);
     const me = await client.getMe();
-    this.monitors.set(userId, { client, selfId: me.id.toString(), chats: new Map(), match: () => [] });
+    const monitor: Monitor = {
+      client,
+      selfId: me.id.toString(),
+      chats: new Map(),
+      cursors: new Map(),
+      seen: new Set(),
+      match: () => [],
+      dialogsLoaded: false,
+      syncing: false,
+    };
+    this.monitors.set(userId, monitor);
     await this.reload(userId);
     // Outgoing too: the user's own posts in a monitored group (a test, for instance) must alert as well.
     client.addEventHandler((event: NewMessageEvent) => this.onMessage(userId, event), new NewMessage({}));
+    // GramJS never fetches the channel difference, so a busy account gets UpdateChannelTooLong
+    // and then no more posts. The channels the user monitors are exactly that case.
+    client.addEventHandler((update: Api.TypeUpdate) => {
+      if (!(update instanceof Api.UpdateChannelTooLong)) return;
+      const chatId = `-100${update.channelId}`;
+      if (this.monitors.get(userId)?.chats.has(chatId)) void this.syncChat(userId, chatId);
+    }, new Raw({}));
+    monitor.timer = setInterval(() => void this.sync(userId), SYNC_INTERVAL_MS);
+    void this.sync(userId);
     this.logger.log(`Monitorando o Telegram do usuário ${userId}`);
     void this.startBot(userId).catch((error: Error) =>
       this.logger.warn(`Não foi possível iniciar o bot para o usuário ${userId}: ${error.message}`),
@@ -179,6 +223,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
   async stop(userId: number) {
     const monitor = this.monitors.get(userId);
     if (!monitor) return;
+    clearInterval(monitor.timer);
     this.monitors.delete(userId);
     await monitor.client.destroy().catch(() => undefined);
   }
@@ -187,12 +232,37 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
   async reload(userId: number) {
     const monitor = this.monitors.get(userId);
     if (!monitor) return;
-    const [chats, keywords] = await Promise.all([
+    const [chats, keywords, cursors] = await Promise.all([
       this.repository.listChats(userId),
       this.repository.listKeywords(userId),
+      this.repository.listCursors(userId),
     ]);
     monitor.chats = new Map(chats.map((chat) => [chat.chatId, chat.title]));
     monitor.match = compileKeywords(keywords.map(({ keyword }) => keyword));
+    const stored = new Map(cursors.map((cursor) => [cursor.chatId, cursor.lastMessageId]));
+    const next = new Map<string, number | null>();
+    for (const chat of chats) {
+      const fromDb = stored.get(chat.chatId) ?? null;
+      const inMemory = monitor.cursors.get(chat.chatId);
+      next.set(chat.chatId, inMemory == null ? fromDb : fromDb == null ? inMemory : Math.max(inMemory, fromDb));
+    }
+    monitor.cursors = next;
+  }
+
+  /**
+   * Records the latest message already in the chat, without alerting.
+   * Enabling a chat must not replay what was posted before.
+   */
+  async markCaughtUp(userId: number, chatId: string) {
+    const monitor = this.monitors.get(userId);
+    if (!monitor) return;
+    try {
+      await this.ensureDialogs(monitor);
+      const latest = await monitor.client.getMessages(chatId, { limit: 1 });
+      await this.advance(userId, chatId, latest[0]?.id ?? 0);
+    } catch (error) {
+      this.logger.warn(`Não foi possível marcar o chat ${chatId} como em dia: ${(error as Error).message}`);
+    }
   }
 
   async listDialogs(client: TelegramClient): Promise<DialogChat[]> {
@@ -238,16 +308,100 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
 
   private async onMessage(userId: number, event: NewMessageEvent) {
     const monitor = this.monitors.get(userId);
-    const { message } = event;
+    const chatId = event.message.chatId?.toString();
+    if (!monitor || !chatId || !monitor.chats.has(chatId)) return;
+    const cursor = monitor.cursors.get(chatId);
+    if (cursor != null && cursor > 0 && event.message.id <= cursor) return;
+    if (await this.deliver(userId, event.message)) await this.advance(userId, chatId, event.message.id);
+  }
+
+  /** Reads the monitored chats. The live handler misses channel posts once Telegram says the gap is too long. */
+  private async sync(userId: number) {
+    const monitor = this.monitors.get(userId);
+    if (!monitor || monitor.syncing) return;
+    monitor.syncing = true;
+    try {
+      await this.ensureDialogs(monitor);
+      for (const chatId of [...monitor.chats.keys()]) {
+        if (!this.monitors.has(userId)) return;
+        await this.syncChat(userId, chatId);
+      }
+    } catch (error) {
+      const wait = error instanceof errors.FloodWaitError ? ` (esperar ${error.seconds}s)` : '';
+      this.logger.warn(`Falha ao buscar mensagens do usuário ${userId}${wait}: ${(error as Error).message}`);
+    } finally {
+      const current = this.monitors.get(userId);
+      if (current) current.syncing = false;
+    }
+  }
+
+  private async syncChat(userId: number, chatId: string) {
+    const monitor = this.monitors.get(userId);
+    if (!monitor?.chats.has(chatId)) return;
+    const cursor = monitor.cursors.get(chatId) ?? null;
+    const first = cursor == null || cursor === 0;
+    let messages;
+    try {
+      messages = first
+        ? await this.recentMessages(monitor, chatId)
+        : await monitor.client.getMessages(chatId, { minId: cursor ?? 0, limit: 50, reverse: true });
+    } catch (error) {
+      if (error instanceof errors.FloodWaitError) throw error;
+      this.logger.warn(`Não foi possível ler "${monitor.chats.get(chatId)}" do usuário ${userId}: ${(error as Error).message}`);
+      return;
+    }
+    const ordered = [...messages].filter((message) => message.id).sort((a, b) => a.id - b.id);
+    const cutoff = Math.floor(Date.now() / 1000) - FIRST_SYNC_LOOKBACK_SECONDS;
+    let checkpoint = cursor ?? 0;
+    for (const message of ordered) {
+      if (first && (message.date ?? 0) < cutoff) {
+        checkpoint = Math.max(checkpoint, message.id);
+        continue;
+      }
+      if (!(await this.deliver(userId, message))) return;
+      checkpoint = Math.max(checkpoint, message.id);
+    }
+    await this.advance(userId, chatId, checkpoint);
+  }
+
+  /** Newest messages, walking back until the lookback window is covered or the page cap is hit. */
+  private async recentMessages(monitor: Monitor, chatId: string) {
+    const cutoff = Math.floor(Date.now() / 1000) - FIRST_SYNC_LOOKBACK_SECONDS;
+    const collected: IncomingMessage[] = [];
+    let offsetId = 0;
+    for (let page = 0; page < FIRST_SYNC_PAGES; page++) {
+      const batch = await monitor.client.getMessages(chatId, offsetId ? { limit: FIRST_SYNC_PAGE, offsetId } : { limit: FIRST_SYNC_PAGE });
+      if (batch.length === 0) break;
+      collected.push(...batch);
+      const oldest = batch[batch.length - 1];
+      if (!oldest?.id || (oldest.date ?? 0) < cutoff) break;
+      offsetId = oldest.id;
+    }
+    return collected;
+  }
+
+  private async ensureDialogs(monitor: Monitor) {
+    if (monitor.dialogsLoaded) return;
+    await monitor.client.getDialogs({});
+    monitor.dialogsLoaded = true;
+  }
+
+  /** False only when a matching alert failed to send, so the cursor stays put and the next read retries it. */
+  private async deliver(userId: number, message: IncomingMessage): Promise<boolean> {
+    const monitor = this.monitors.get(userId);
     const chatId = message.chatId?.toString();
     const title = chatId && monitor?.chats.get(chatId);
-    if (!monitor || !chatId || !title || !message.message) return;
+    if (!monitor || !chatId || !title || !message.message) return true;
 
     const matches = monitor.match(message.message);
     this.logger.debug(
       `Mensagem em "${title}" (usuário ${userId}): ${matches.length ? `palavras ${matches.join(', ')}` : 'nenhuma palavra'}`,
     );
-    if (matches.length === 0) return;
+    if (matches.length === 0) return true;
+    const key = `${chatId}:${message.id}`;
+    if (monitor.seen.has(key)) return true;
+    if (monitor.seen.size > 5000) monitor.seen.clear();
+    monitor.seen.add(key);
 
     const text = message.message.length > MAX_TEXT_LENGTH ? `${message.message.slice(0, MAX_TEXT_LENGTH)}…` : message.message;
     const link = messageLink(chatId, message.id);
@@ -264,8 +418,21 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
 
     try {
       await this.notify(userId, html);
+      this.logger.log(`Alerta para o usuário ${userId}: ${matches.join(', ')} em "${title}"`);
+      return true;
     } catch (error) {
+      monitor.seen.delete(key);
       this.logger.error(`Falha ao notificar o usuário ${userId} no Telegram: ${(error as Error).message}`);
+      return false;
     }
+  }
+
+  /** Moves the cursor forward only. A slower poll must not walk back over a message the live handler already took. */
+  private async advance(userId: number, chatId: string, messageId: number) {
+    const monitor = this.monitors.get(userId);
+    const previous = monitor?.cursors.get(chatId);
+    if (previous != null && messageId <= previous) return;
+    monitor?.cursors.set(chatId, messageId);
+    await this.repository.setCursor(userId, chatId, messageId);
   }
 }

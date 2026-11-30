@@ -115,6 +115,8 @@ export class TelegramService {
     const chat = find(await this.loadDialogs(userId, false)) ?? find(await this.loadDialogs(userId, true));
     if (!chat) throw new NotFoundException(t('errors.telegram.chatNotFound'));
     await this.repository.addChat(userId, { chatId, title: chat.title, kind: chat.kind });
+    // The messages already in the chat are not alerts. Only what arrives after this.
+    await this.clients.markCaughtUp(userId, chatId);
     await this.clients.reload(userId);
   }
 
