@@ -8,7 +8,7 @@ import type { Env } from '../config/env.js';
 import { compileKeywords, type KeywordMatcher } from './keywords.js';
 import { SessionCipher } from './session-cipher.js';
 import { BotApiError, TelegramBot } from './telegram-bot.service.js';
-import { isSessionRevoked } from './telegram-errors.js';
+import { isSessionRevoked, rpcErrorMessage } from './telegram-errors.js';
 import { TelegramRepository, type ChatKind } from './telegram.repository.js';
 
 const MAX_TEXT_LENGTH = 3000;
@@ -130,7 +130,9 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     } catch (error) {
       await client.destroy().catch(() => undefined);
       if (isSessionRevoked(error)) {
-        this.logger.warn(`Sessão do Telegram do usuário ${userId} foi encerrada: conta desconectada`);
+        this.logger.warn(
+          `Sessão do Telegram do usuário ${userId} foi encerrada (${rpcErrorMessage(error)}): conta desconectada`,
+        );
         await this.repository.deleteAccount(userId);
         return null;
       }
@@ -148,7 +150,8 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     const me = await client.getMe();
     this.monitors.set(userId, { client, selfId: me.id.toString(), chats: new Map(), match: () => [] });
     await this.reload(userId);
-    client.addEventHandler((event: NewMessageEvent) => this.onMessage(userId, event), new NewMessage({ incoming: true }));
+    // Outgoing too: the user's own posts in a monitored group (a test, for instance) must alert as well.
+    client.addEventHandler((event: NewMessageEvent) => this.onMessage(userId, event), new NewMessage({}));
     this.logger.log(`Monitorando o Telegram do usuário ${userId}`);
     void this.startBot(userId).catch((error: Error) =>
       this.logger.warn(`Não foi possível iniciar o bot para o usuário ${userId}: ${error.message}`),
@@ -219,7 +222,9 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
         await monitor.client.sendMessage(username, { message: '/start' });
       } catch (startError) {
         if (isSessionRevoked(startError)) {
-          this.logger.warn(`Sessão do Telegram do usuário ${userId} foi encerrada: conta desconectada`);
+          this.logger.warn(
+            `Sessão do Telegram do usuário ${userId} foi encerrada (${rpcErrorMessage(startError)}): conta desconectada`,
+          );
           await this.stop(userId);
           await this.repository.deleteAccount(userId);
         }
@@ -237,6 +242,9 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     if (!monitor || !chatId || !title || !message.message) return;
 
     const matches = monitor.match(message.message);
+    this.logger.debug(
+      `Mensagem em "${title}" (usuário ${userId}): ${matches.length ? `palavras ${matches.join(', ')}` : 'nenhuma palavra'}`,
+    );
     if (matches.length === 0) return;
 
     const text = message.message.length > MAX_TEXT_LENGTH ? `${message.message.slice(0, MAX_TEXT_LENGTH)}…` : message.message;
