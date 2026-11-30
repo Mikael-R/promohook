@@ -11,6 +11,12 @@ const router = createRouter({
       meta: { guestOnly: true },
     },
     {
+      path: '/cadastro',
+      name: 'register',
+      component: () => import('@/views/RegisterView.vue'),
+      meta: { guestOnly: true, title: 'Criar conta' },
+    },
+    {
       path: '/',
       component: () => import('@/layouts/AppLayout.vue'),
       meta: { requiresAuth: true },

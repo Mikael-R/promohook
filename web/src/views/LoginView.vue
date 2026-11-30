@@ -8,7 +8,7 @@ import { useAuth } from '@/composables/useAuth'
 import { ApiError } from '@/lib/api'
 import { LoaderCircleIcon, WebhookIcon } from '@lucide/vue'
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 const router = useRouter()
 const route = useRoute()
@@ -86,6 +86,15 @@ async function onSubmit() {
               <LoaderCircleIcon v-if="loading" class="animate-spin" />
               Entrar
             </Button>
+            <p class="text-muted-foreground text-center text-sm">
+              Não tem uma conta?
+              <RouterLink
+                :to="{ name: 'register', query: route.query }"
+                class="text-primary font-medium underline-offset-4 hover:underline"
+              >
+                Cadastre-se
+              </RouterLink>
+            </p>
           </form>
         </CardContent>
       </Card>

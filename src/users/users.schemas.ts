@@ -10,6 +10,10 @@ const role = z.enum(['admin', 'user']);
 export const createUserSchema = z.object({ name, email, password, role: role.default('user') });
 export type CreateUser = z.infer<typeof createUserSchema>;
 
+/** Public sign-up. Role is never accepted: new accounts are always regular users. */
+export const registerSchema = z.object({ name, email, password });
+export type Register = z.infer<typeof registerSchema>;
+
 export const updateUserSchema = z
   .object({ name, email, password, role })
   .partial()

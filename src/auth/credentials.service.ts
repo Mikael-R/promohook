@@ -1,6 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
-import { UsersRepository } from '../users/users.repository.js';
+import type { Register } from '../users/users.schemas.js';
+import { UsersRepository, type User } from '../users/users.repository.js';
+
+const UNIQUE_VIOLATION = '23505';
+
+function isUniqueViolation(error: unknown): boolean {
+  const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
+  return code(error) === UNIQUE_VIOLATION || code((error as { cause?: unknown })?.cause) === UNIQUE_VIOLATION;
+}
 
 @Injectable()
 export class CredentialsService {
@@ -8,6 +16,18 @@ export class CredentialsService {
     private readonly users: UsersRepository,
     private readonly passwordHasher: PasswordHasher,
   ) {}
+
+  /** Creates a regular user. A duplicate email is a 409. */
+  async register({ name, email, password }: Register): Promise<User> {
+    const passwordHash = await this.passwordHasher.hash(password);
+    try {
+      const created = await this.users.create({ name, email, role: 'user', passwordHash });
+      return { id: created.id, name: created.name, email: created.email, role: created.role };
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('Já existe um usuário com este e-mail');
+      throw error;
+    }
+  }
 
   /** The user, or null when the email or the password is wrong. */
   async verify(email: string, password: string) {
