@@ -69,8 +69,8 @@ async function onLogout() {
               class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors"
               :class="
                 route.name === link.name
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                  ? 'bg-primary/12 text-primary'
+                  : 'text-muted-foreground hover:bg-primary/8 hover:text-foreground'
               "
               @click="menuOpen = false"
             >
@@ -96,8 +96,8 @@ async function onLogout() {
           class="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
           :class="
             route.name === link.name
-              ? 'bg-muted text-foreground'
-              : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+              ? 'bg-primary/12 text-primary'
+              : 'text-muted-foreground hover:bg-primary/8 hover:text-foreground'
           "
         >
           <component :is="link.icon" class="size-4" />
@@ -109,7 +109,11 @@ async function onLogout() {
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
-            <Button variant="ghost" class="h-9 gap-2 px-1.5 sm:px-2" aria-label="Menu da conta">
+            <Button
+              variant="ghost"
+              class="h-9 cursor-pointer gap-2 px-1.5 hover:bg-primary/12! aria-expanded:bg-primary/12! sm:px-2"
+              aria-label="Menu da conta"
+            >
               <Avatar class="size-7">
                 <AvatarFallback class="text-xs">{{ initials(user?.name ?? '') }}</AvatarFallback>
               </Avatar>

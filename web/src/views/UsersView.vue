@@ -200,13 +200,19 @@ onMounted(load)
                 <TableCell class="text-muted-foreground">{{ dateFormat.format(new Date(user.createdAt)) }}</TableCell>
                 <TableCell class="pr-4 text-right">
                   <div class="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon" :aria-label="`Editar ${user.name}`" @click="openEdit(user)">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="cursor-pointer hover:bg-primary/12!"
+                      :aria-label="`Editar ${user.name}`"
+                      @click="openEdit(user)"
+                    >
                       <PencilIcon />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      class="text-destructive hover:text-destructive"
+                      class="text-destructive cursor-pointer hover:bg-destructive/12! hover:text-destructive"
                       :aria-label="`Excluir ${user.name}`"
                       :disabled="user.id === currentUser?.id"
                       @click="askDelete(user)"
@@ -240,13 +246,19 @@ onMounted(load)
                   <UserConnections :connections="user.connections" class="mt-1.5" />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <Button variant="ghost" size="icon" :aria-label="`Editar ${user.name}`" @click="openEdit(user)">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="cursor-pointer hover:bg-primary/12!"
+                    :aria-label="`Editar ${user.name}`"
+                    @click="openEdit(user)"
+                  >
                     <PencilIcon />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    class="text-destructive hover:text-destructive"
+                    class="text-destructive cursor-pointer hover:bg-destructive/12! hover:text-destructive"
                     :aria-label="`Excluir ${user.name}`"
                     :disabled="user.id === currentUser?.id"
                     @click="askDelete(user)"

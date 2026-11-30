@@ -17,7 +17,7 @@ const { user } = useAuth()
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <RouterLink :to="{ name: 'telegram' }" class="group">
-        <Card class="group-hover:ring-foreground/20 h-full transition-shadow">
+        <Card class="group-hover:ring-primary/30 h-full transition-shadow">
           <CardHeader>
             <div class="flex items-center gap-3">
               <div class="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-md">
@@ -34,7 +34,7 @@ const { user } = useAuth()
       </RouterLink>
 
       <RouterLink v-if="user?.role === 'admin'" :to="{ name: 'users' }" class="group">
-        <Card class="group-hover:ring-foreground/20 h-full transition-shadow">
+        <Card class="group-hover:ring-primary/30 h-full transition-shadow">
           <CardHeader>
             <div class="flex items-center gap-3">
               <div class="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-md">

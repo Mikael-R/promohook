@@ -16,6 +16,7 @@ function toggle() {
   <Button
     variant="ghost"
     size="icon"
+    class="cursor-pointer hover:bg-primary/12! aria-expanded:bg-primary/12!"
     :aria-label="isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro'"
     :title="isDark ? 'Tema escuro' : 'Tema claro'"
     @click="toggle"
