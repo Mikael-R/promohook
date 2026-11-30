@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { AppConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './db/database.module.js';
+import { HealthModule } from './health/health.module.js';
 import { TelegramModule } from './telegram/telegram.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -26,6 +27,7 @@ const webDist = join(import.meta.dirname, '..', 'web', 'dist');
       appSecret: process.env.OBSERVE_APP_SECRET ?? '',
       runtimeMetrics: !process.versions?.['webcontainer'],
       serviceId: 'promohook',
+      http: { ignore: ['/health', '/ready'] },
     }),
     AppConfigModule,
     DatabaseModule,
@@ -43,9 +45,10 @@ const webDist = join(import.meta.dirname, '..', 'web', 'dist');
     AuthModule,
     UsersModule,
     TelegramModule,
+    HealthModule,
     // In development the Vite dev server serves the front end.
     ...(existsSync(webDist)
-      ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ['/api/{*path}'] })]
+      ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ['/api/{*path}', '/health', '/ready'] })]
       : []),
   ],
 })

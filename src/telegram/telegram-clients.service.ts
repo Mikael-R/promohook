@@ -7,14 +7,10 @@ import { StringSession } from 'telegram/sessions/index.js';
 import type { Env } from '../config/env.js';
 import { compileKeywords, type KeywordMatcher } from './keywords.js';
 import { SessionCipher } from './session-cipher.js';
+import { BotApiError, TelegramBot } from './telegram-bot.service.js';
 import { isSessionRevoked } from './telegram-errors.js';
 import { TelegramRepository, type ChatKind } from './telegram.repository.js';
 
-/**
- * A message the account sends to itself never rings the phone, but a scheduled message in Saved Messages
- * arrives as a reminder, which does. Too close to now and Telegram delivers it as a plain message.
- */
-const REMINDER_DELAY_SECONDS = 10;
 const MAX_TEXT_LENGTH = 3000;
 
 export interface DialogChat {
@@ -26,6 +22,8 @@ export interface DialogChat {
 
 interface Monitor {
   client: TelegramClient;
+  /** The account's Telegram user id, where the bot sends the alerts. */
+  selfId: string;
   /** chatId → title of the chats the user picked. */
   chats: Map<string, string>;
   match: KeywordMatcher;
@@ -52,14 +50,16 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
   constructor(
     private readonly repository: TelegramRepository,
     private readonly cipher: SessionCipher,
+    private readonly bot: TelegramBot,
     config: ConfigService<Env, true>,
   ) {
     this.apiId = config.get('TELEGRAM_API_ID', { infer: true });
     this.apiHash = config.get('TELEGRAM_API_HASH', { infer: true });
   }
 
+  /** Alerts only go out through the bot, so without it there is nothing to monitor for. */
   get configured() {
-    return Boolean(this.apiId && this.apiHash);
+    return Boolean(this.apiId && this.apiHash && this.bot.configured);
   }
 
   get credentials() {
@@ -81,7 +81,9 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
 
   onApplicationBootstrap() {
     if (!this.configured) {
-      this.logger.warn('TELEGRAM_API_ID/TELEGRAM_API_HASH ausentes: monitoramento do Telegram desligado');
+      this.logger.warn(
+        'TELEGRAM_API_ID, TELEGRAM_API_HASH ou TELEGRAM_BOT_TOKEN ausentes: monitoramento do Telegram desligado',
+      );
       return;
     }
     void this.repository.listUserIds().then(
@@ -143,10 +145,22 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
   async start(userId: number, client: TelegramClient) {
     const previous = this.monitors.get(userId);
     if (previous && previous.client !== client) await previous.client.destroy().catch(() => undefined);
-    this.monitors.set(userId, { client, chats: new Map(), match: () => [] });
+    const me = await client.getMe();
+    this.monitors.set(userId, { client, selfId: me.id.toString(), chats: new Map(), match: () => [] });
     await this.reload(userId);
     client.addEventHandler((event: NewMessageEvent) => this.onMessage(userId, event), new NewMessage({ incoming: true }));
     this.logger.log(`Monitorando o Telegram do usuário ${userId}`);
+    void this.startBot(userId).catch((error: Error) =>
+      this.logger.warn(`Não foi possível iniciar o bot para o usuário ${userId}: ${error.message}`),
+    );
+  }
+
+  /** Starts the bot from the account ahead of time, so the first alert doesn't wait for it. */
+  private async startBot(userId: number) {
+    const monitor = this.monitors.get(userId);
+    if (!monitor || (await this.bot.knows(monitor.selfId))) return;
+    const username = await this.bot.getUsername();
+    await monitor.client.sendMessage(username, { message: '/start' });
   }
 
   /** Ends the session on Telegram too, so it leaves the account's active sessions list. */
@@ -188,22 +202,30 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
       }));
   }
 
-  /** Sends an HTML message to the user's Saved Messages, as a reminder so the phone notifies. */
-  async notify(userId: number, client: TelegramClient, html: string) {
+  /**
+   * Sends an HTML alert to the user from the bot, which rings the phone at once.
+   * A bot can only message users that started it: the account starts it by itself the first time.
+   */
+  async notify(userId: number, html: string) {
+    const monitor = this.monitors.get(userId);
+    if (!monitor) throw new Error('Telegram não conectado');
     try {
-      await client.sendMessage('me', {
-        message: html,
-        parseMode: 'html',
-        linkPreview: false,
-        schedule: Math.floor(Date.now() / 1000) + REMINDER_DELAY_SECONDS,
-      });
+      await this.bot.sendMessage(monitor.selfId, html);
     } catch (error) {
-      if (isSessionRevoked(error)) {
-        this.logger.warn(`Sessão do Telegram do usuário ${userId} foi encerrada: conta desconectada`);
-        await this.stop(userId);
-        await this.repository.deleteAccount(userId);
+      if (!(error instanceof BotApiError && error.code === 403)) throw error;
+      try {
+        const username = await this.bot.getUsername();
+        await monitor.client.invoke(new Api.contacts.Unblock({ id: username })).catch(() => undefined);
+        await monitor.client.sendMessage(username, { message: '/start' });
+      } catch (startError) {
+        if (isSessionRevoked(startError)) {
+          this.logger.warn(`Sessão do Telegram do usuário ${userId} foi encerrada: conta desconectada`);
+          await this.stop(userId);
+          await this.repository.deleteAccount(userId);
+        }
+        throw startError;
       }
-      throw error;
+      await this.bot.sendMessage(monitor.selfId, html);
     }
   }
 
@@ -227,7 +249,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     ].join('\n');
 
     try {
-      await this.notify(userId, monitor.client, html);
+      await this.notify(userId, html);
     } catch (error) {
       this.logger.error(`Falha ao notificar o usuário ${userId} no Telegram: ${(error as Error).message}`);
     }

@@ -33,4 +33,6 @@ COPY drizzle ./drizzle
 COPY package.json ./
 USER node
 EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-3000}/ready" || exit 1
 CMD ["node", "dist/main.js"]

@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { TelegramClient } from 'telegram';
 import { normalizeKeyword } from './keywords.js';
+import { BotApiError, TelegramBot } from './telegram-bot.service.js';
 import { TelegramClients, type DialogChat } from './telegram-clients.service.js';
 import { toHttpError } from './telegram-errors.js';
 import { TelegramLoginService } from './telegram-login.service.js';
@@ -33,6 +35,7 @@ export class TelegramService {
     private readonly clients: TelegramClients,
     private readonly login: TelegramLoginService,
     private readonly repository: TelegramRepository,
+    private readonly bot: TelegramBot,
   ) {}
 
   async status(userId: number) {
@@ -41,6 +44,8 @@ export class TelegramService {
     if (account && !online) void this.clients.connect(userId).catch(() => undefined);
     return {
       configured: this.clients.configured,
+      /** Username of the bot that sends the alerts. */
+      bot: this.bot.configured ? await this.bot.getUsername().catch(() => null) : null,
       account: account && { ...account, online },
       login: this.login.current(userId),
     };
@@ -61,14 +66,13 @@ export class TelegramService {
   }
 
   async sendTest(userId: number) {
-    const client = await this.client(userId);
+    await this.client(userId);
     try {
-      await this.clients.notify(
-        userId,
-        client,
-        '✅ <b>PromoHook</b>\nTudo certo! É assim que os alertas das suas palavras vão chegar.',
-      );
+      await this.clients.notify(userId, '✅ <b>PromoHook</b>\nTudo certo! É assim que os alertas das suas palavras vão chegar.');
     } catch (error) {
+      if (error instanceof BotApiError) {
+        throw new BadGatewayException(`O bot do Telegram recusou a mensagem: ${error.message}`);
+      }
       toHttpError(error);
     }
   }
@@ -121,7 +125,9 @@ export class TelegramService {
 
   private requireConfigured() {
     if (!this.clients.configured) {
-      throw new ServiceUnavailableException('O Telegram não está configurado no servidor (TELEGRAM_API_ID e TELEGRAM_API_HASH)');
+      throw new ServiceUnavailableException(
+        'O Telegram não está configurado no servidor (TELEGRAM_API_ID, TELEGRAM_API_HASH e TELEGRAM_BOT_TOKEN)',
+      );
     }
   }
 

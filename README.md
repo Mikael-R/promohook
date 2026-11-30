@@ -26,14 +26,15 @@ Abra http://localhost:5173. As migrations rodam sozinhas quando a API sobe. Depo
 
 ## Alertas do Telegram
 
-Na página **Telegram** cada usuário conecta a própria conta (telefone, código e, se tiver, a senha de duas etapas), escolhe os grupos e canais de promoção e monta uma lista de palavras. Quando chega uma mensagem num desses grupos com alguma das palavras, o PromoHook manda um resumo com o link da mensagem para as **Mensagens Salvas** do próprio usuário. A mensagem vai agendada para uns 10 segundos depois, porque lembretes tocam no celular e mensagens comuns para si mesmo não tocam. Assim os grupos podem continuar silenciados.
+Na página **Telegram** cada usuário conecta a própria conta (telefone, código e, se tiver, a senha de duas etapas), escolhe os grupos e canais de promoção e monta uma lista de palavras. Quando chega uma mensagem num desses grupos com alguma das palavras, o PromoHook manda na hora um resumo com o link da mensagem, pelo bot de `TELEGRAM_BOT_TOKEN`. Um bot só fala com quem já o iniciou, então a própria conta do usuário manda o `/start` para ele assim que o monitoramento começa. Assim os grupos podem continuar silenciados; só a conversa com o bot precisa tocar.
 
-- Requer `TELEGRAM_API_ID` e `TELEGRAM_API_HASH`, de https://my.telegram.org.
+- Requer `TELEGRAM_API_ID` e `TELEGRAM_API_HASH`, de https://my.telegram.org, e `TELEGRAM_BOT_TOKEN`, de um bot criado com o [@BotFather](https://t.me/BotFather). Sem os três, a página do Telegram fica desativada.
 - O código fica em `src/telegram/`. A conexão usa o protocolo de cliente do Telegram (MTProto, via [GramJS](https://gram.js.org)), não a API de bots, porque um bot não lê grupos dos quais não é membro.
 - Rode **uma instância só**: cada instância abre uma conexão por conta conectada, e duas instâncias mandariam cada alerta em dobro.
 
 ## Produção (Coolify)
 
 - Build pack **Dockerfile** (alvo final `production`), porta **3000**. A imagem serve a API em `/api` e o front no mesmo domínio.
-- O banco roda separado: configure no Coolify as variáveis `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `JWT_SECRET`, `JWT_TTL`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`.
+- Health checks, públicos e fora de `/api`: `GET /health` diz se o processo responde, sem tocar no banco; `GET /ready` checa o PostgreSQL e responde 503 se ele cair ou durante o desligamento. O `HEALTHCHECK` do Dockerfile usa `/ready`; no Coolify, aponte o health check para `/ready` na porta 3000.
+- O banco roda separado: configure no Coolify as variáveis `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `JWT_SECRET`, `JWT_TTL`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_BOT_TOKEN`.
 - Para criar o admin, defina `ADMIN_NAME`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` e rode no terminal do container: `node dist/seed.js`.

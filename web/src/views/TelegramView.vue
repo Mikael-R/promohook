@@ -56,7 +56,7 @@ async function sendTest() {
   testing.value = true
   try {
     await telegramApi.sendTest()
-    toast.success('Teste enviado', { description: 'Chega nas suas Mensagens Salvas em uns 10 segundos.' })
+    toast.success('Teste enviado', { description: `Confira a conversa com @${status.value?.bot}.` })
   } catch (error) {
     toast.error(errorMessage(error))
   } finally {
@@ -111,7 +111,9 @@ onUnmounted(() => clearTimeout(pollTimer))
         <p class="font-medium">O Telegram ainda não está configurado no servidor.</p>
         <p class="text-muted-foreground">
           Crie um app em <a href="https://my.telegram.org/apps" target="_blank" rel="noopener" class="underline">my.telegram.org</a>
-          e defina <code>TELEGRAM_API_ID</code> e <code>TELEGRAM_API_HASH</code> no <code>.env</code>.
+          e um bot com o <a href="https://t.me/BotFather" target="_blank" rel="noopener" class="underline">@BotFather</a>, e
+          defina <code>TELEGRAM_API_ID</code>, <code>TELEGRAM_API_HASH</code> e <code>TELEGRAM_BOT_TOKEN</code> no
+          <code>.env</code>.
         </p>
       </CardContent>
     </Card>
@@ -157,8 +159,10 @@ onUnmounted(() => clearTimeout(pollTimer))
       </Card>
 
       <p class="text-muted-foreground -mt-2 text-sm">
-        Os alertas chegam nas suas <strong class="text-foreground">Mensagens Salvas</strong> como lembrete, uns 10 segundos
-        depois da mensagem no grupo: é isso que faz o celular tocar.
+        Os alertas chegam na hora pelo bot
+        <a :href="`https://t.me/${status.bot}`" target="_blank" rel="noopener" class="text-foreground font-medium underline"
+          >@{{ status.bot }}</a
+        >. Não silencie a conversa com ele.
       </p>
 
       <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

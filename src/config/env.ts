@@ -17,6 +17,8 @@ export const envSchema = z.object({
   // https://my.telegram.org > API development tools. Without them the Telegram page stays disabled.
   TELEGRAM_API_ID: z.preprocess((value) => value || undefined, z.coerce.number().int().positive().optional()),
   TELEGRAM_API_HASH: z.preprocess((value) => value || undefined, z.string().optional()),
+  // From @BotFather. The alerts come from this bot; without it the Telegram page stays disabled too.
+  TELEGRAM_BOT_TOKEN: z.preprocess((value) => value || undefined, z.string().optional()),
 });
 
 export type Env = z.infer<typeof envSchema>;

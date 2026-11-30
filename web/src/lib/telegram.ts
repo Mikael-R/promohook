@@ -14,6 +14,8 @@ export type LoginStep = { step: 'code'; phone: string } | { step: 'password'; ph
 
 export interface TelegramStatus {
   configured: boolean
+  /** Username of the bot that sends the alerts; null when the server isn't configured. */
+  bot: string | null
   account: TelegramAccount | null
   login: LoginStep | null
 }
