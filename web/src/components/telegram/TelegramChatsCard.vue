@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { LoaderCircleIcon, MegaphoneIcon, RefreshCwIcon, SearchIcon, UsersIcon } from '@lucide/vue'
+import { ExternalLinkIcon, LoaderCircleIcon, MegaphoneIcon, RefreshCwIcon, SearchIcon, UsersIcon } from '@lucide/vue'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,6 +22,9 @@ const loadError = ref<string | null>(null)
 const search = ref('')
 const onlyMonitored = ref(false)
 const saving = ref(new Set<string>())
+const photos = ref<Record<string, string>>({})
+const photosLoading = new Set<string>()
+let alive = true
 
 const monitoredCount = computed(() => chats.value.filter((chat) => chat.monitored).length)
 
@@ -71,7 +75,47 @@ async function toggle(chat: TelegramChat, monitored: boolean) {
   }
 }
 
+function forgetPhotos(keep: Set<string>) {
+  const next: Record<string, string> = {}
+  let changed = false
+  for (const [chatId, url] of Object.entries(photos.value)) {
+    if (keep.has(chatId)) next[chatId] = url
+    else {
+      URL.revokeObjectURL(url)
+      changed = true
+    }
+  }
+  if (changed) photos.value = next
+}
+
+async function loadPhotos(list: TelegramChat[]) {
+  forgetPhotos(new Set(chats.value.map((chat) => chat.chatId)))
+  await Promise.all(
+    list
+      .filter((chat) => chat.hasPhoto && !photos.value[chat.chatId] && !photosLoading.has(chat.chatId))
+      .map(async (chat) => {
+        photosLoading.add(chat.chatId)
+        try {
+          const blob = await telegramApi.chatPhoto(chat.chatId)
+          if (!alive || !blob) return
+          photos.value = { ...photos.value, [chat.chatId]: URL.createObjectURL(blob) }
+        } catch (error) {
+          if (!alive) return
+          if (error instanceof ApiError && error.status === 409) emit('disconnected', errorMessage(error))
+        } finally {
+          photosLoading.delete(chat.chatId)
+        }
+      }),
+  )
+}
+
+watch(visible, (list) => void loadPhotos(list))
+
 onMounted(() => load())
+onUnmounted(() => {
+  alive = false
+  for (const url of Object.values(photos.value)) URL.revokeObjectURL(url)
+})
 </script>
 
 <template>
@@ -142,29 +186,42 @@ onMounted(() => load())
       </p>
       <ul v-else class="-mx-2 max-h-[32rem] divide-y overflow-y-auto">
         <li v-for="chat in visible" :key="chat.chatId">
-          <label class="hover:bg-muted/60 flex cursor-pointer items-center gap-3 rounded-md px-2 py-2.5">
-            <span
-              class="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full"
-              aria-hidden="true"
-            >
-              <MegaphoneIcon v-if="chat.kind === 'channel'" class="size-4" />
-              <UsersIcon v-else class="size-4" />
-            </span>
-            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate text-sm font-medium">{{ chat.title }}</span>
-              <span class="flex flex-wrap gap-1">
-                <Badge v-if="chat.kind === 'channel'" variant="outline">{{ t('telegram.channel') }}</Badge>
-                <Badge v-if="chat.archived" variant="outline">{{ t('telegram.archived') }}</Badge>
-                <Badge v-if="!chat.available" variant="destructive">{{ t('telegram.left') }}</Badge>
+          <div class="hover:bg-muted/60 flex items-center gap-3 rounded-md px-2 py-1.5">
+            <label class="contents cursor-pointer">
+              <Avatar class="order-1 size-9" aria-hidden="true">
+                <AvatarImage v-if="photos[chat.chatId]" :src="photos[chat.chatId] ?? ''" alt="" />
+                <AvatarFallback>
+                  <MegaphoneIcon v-if="chat.kind === 'channel'" class="size-4" />
+                  <UsersIcon v-else class="size-4" />
+                </AvatarFallback>
+              </Avatar>
+              <span class="order-2 flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 py-1">
+                <span class="truncate text-sm font-medium">{{ chat.title }}</span>
+                <span class="flex flex-wrap gap-1">
+                  <Badge v-if="chat.kind === 'channel'" variant="outline">{{ t('telegram.channel') }}</Badge>
+                  <Badge v-if="chat.archived" variant="outline">{{ t('telegram.archived') }}</Badge>
+                  <Badge v-if="!chat.available" variant="destructive">{{ t('telegram.left') }}</Badge>
+                </span>
               </span>
-            </span>
-            <Switch
-              :model-value="chat.monitored"
-              :disabled="saving.has(chat.chatId)"
-              :aria-label="t('telegram.monitor', { title: chat.title })"
-              @update:model-value="toggle(chat, $event)"
-            />
-          </label>
+              <Switch
+                class="order-4"
+                :model-value="chat.monitored"
+                :disabled="saving.has(chat.chatId)"
+                :aria-label="t('telegram.monitor', { title: chat.title })"
+                @update:model-value="toggle(chat, $event)"
+              />
+            </label>
+            <Button v-if="chat.link" variant="ghost" size="icon-sm" class="order-3" as-child>
+              <a
+                :href="chat.link"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="t('telegram.openChat', { title: chat.title })"
+              >
+                <ExternalLinkIcon />
+              </a>
+            </Button>
+          </div>
         </li>
       </ul>
     </CardContent>

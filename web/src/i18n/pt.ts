@@ -138,6 +138,7 @@ export const pt: Messages = {
     archived: 'Arquivado',
     left: 'Você saiu deste grupo',
     monitor: 'Monitorar {title}',
+    openChat: 'Abrir {title} no Telegram',
     keywordsTitle: 'Palavras',
     keywordsDescription:
       'Você é avisado quando uma mensagem tiver qualquer uma delas. Palavras inteiras, sem diferenciar maiúsculas nem acentos.',

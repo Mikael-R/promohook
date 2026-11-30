@@ -74,6 +74,15 @@ export class TelegramController {
     return this.telegram.listChats(user.id, refresh);
   }
 
+  @Get('chats/:chatId/photo')
+  async chatPhoto(@CurrentUser() user: User, @Param('chatId', { schema: chatIdSchema }) chatId: string) {
+    const photo = await this.telegram.chatPhoto(user.id, chatId);
+    if (!photo) return new Response(null, { status: 404 });
+    return new Response(new Uint8Array(photo), {
+      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' },
+    });
+  }
+
   @Put('chats/:chatId/monitor')
   @HttpCode(204)
   monitorChat(@CurrentUser() user: User, @Param('chatId', { schema: chatIdSchema }) chatId: string) {

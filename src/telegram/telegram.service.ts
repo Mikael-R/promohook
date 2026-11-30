@@ -9,7 +9,7 @@ import { t } from '@nestjs/i18n';
 import type { TelegramClient } from 'telegram';
 import { normalizeKeyword } from './keywords.js';
 import { BotApiError, TelegramBot } from './telegram-bot.service.js';
-import { TelegramClients, type DialogChat } from './telegram-clients.service.js';
+import { TelegramClients, chatLink, type DialogChat } from './telegram-clients.service.js';
 import { isSessionRevoked, toHttpError } from './telegram-errors.js';
 import { TelegramLoginService } from './telegram-login.service.js';
 import { TelegramRepository } from './telegram.repository.js';
@@ -107,7 +107,14 @@ export class TelegramService {
       ...dialogs.map((chat) => ({ ...chat, monitored: monitoredIds.has(chat.chatId), available: true })),
       ...monitored
         .filter(({ chatId }) => !dialogIds.has(chatId))
-        .map((chat) => ({ ...chat, archived: false, monitored: true, available: false })),
+        .map((chat) => ({
+          ...chat,
+          archived: false,
+          monitored: true,
+          available: false,
+          link: chatLink(chat.chatId),
+          hasPhoto: false,
+        })),
     ];
   }
 
@@ -124,6 +131,16 @@ export class TelegramService {
       throw error;
     }
     await this.clients.reload(userId);
+  }
+
+  async chatPhoto(userId: number, chatId: string): Promise<Buffer | null> {
+    const client = await this.client(userId);
+    try {
+      return await this.clients.downloadChatPhoto(client, chatId);
+    } catch (error) {
+      await this.sessionEnded(userId, error);
+      throw error;
+    }
   }
 
   async unmonitorChat(userId: number, chatId: string) {

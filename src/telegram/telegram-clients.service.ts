@@ -29,7 +29,14 @@ export interface DialogChat {
   title: string;
   kind: ChatKind;
   archived: boolean;
+  /** t.me link, or null for a basic group (no public address). */
+  link: string | null;
+  /** True when the chat has a profile photo the client can download. */
+  hasPhoto: boolean;
 }
+
+/** Small JPEGs, keyed by Telegram's photo id so a new picture replaces the old one. */
+const PHOTO_CACHE_LIMIT = 300;
 
 interface Monitor {
   client: TelegramClient;
@@ -63,11 +70,28 @@ function messageLink(chatId: string, messageId: number) {
   return chatId.startsWith('-100') ? `https://t.me/c/${chatId.slice(4)}/${messageId}` : null;
 }
 
+/** Opens the chat itself. Public ones use @username; private supergroups and channels open at the first message. */
+export function chatLink(chatId: string, username?: string | null) {
+  if (username) return `https://t.me/${username}`;
+  return chatId.startsWith('-100') ? `https://t.me/c/${chatId.slice(4)}/1` : null;
+}
+
+function isMissingEntity(error: unknown) {
+  return rpcErrorMessage(error) === 'CHANNEL_INVALID' || (error as Error).message?.includes('Could not find the input entity');
+}
+
+function chatPhotoId(entity: Api.TypeUser | Api.TypeChat | undefined): string | null {
+  if (!(entity instanceof Api.Chat || entity instanceof Api.Channel)) return null;
+  return entity.photo instanceof Api.ChatPhoto ? entity.photo.photoId.toString() : null;
+}
+
 /** Keeps one connected Telegram client per user that linked an account, and notifies on keyword matches. */
 @Injectable()
 export class TelegramClients implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(TelegramClients.name);
   private readonly monitors = new Map<number, Monitor>();
+  private readonly photos = new Map<string, Buffer>();
+  private readonly photoLoads = new Map<string, Promise<Buffer | null>>();
   private readonly connecting = new Map<number, Promise<TelegramClient | null>>();
   private readonly apiId?: number;
   private readonly apiHash?: string;
@@ -281,12 +305,59 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     const dialogs = await client.getDialogs({});
     return dialogs
       .filter((dialog) => (dialog.isGroup || dialog.isChannel) && dialog.id)
-      .map((dialog) => ({
-        chatId: dialog.id!.toString(),
-        title: dialog.title || dialog.name || 'Sem nome',
-        kind: dialog.entity instanceof Api.Channel && dialog.entity.broadcast ? 'channel' : 'group',
-        archived: dialog.archived,
-      }));
+      .map((dialog) => {
+        const chatId = dialog.id!.toString();
+        const username = dialog.entity instanceof Api.Channel ? dialog.entity.username : null;
+        return {
+          chatId,
+          title: dialog.title || dialog.name || 'Sem nome',
+          kind: dialog.entity instanceof Api.Channel && dialog.entity.broadcast ? 'channel' : 'group',
+          archived: dialog.archived,
+          link: chatLink(chatId, username),
+          hasPhoto: chatPhotoId(dialog.entity) != null,
+        };
+      });
+  }
+
+  /** The chat's small profile photo, or null when it has none. Cached by photo id. */
+  async downloadChatPhoto(client: TelegramClient, chatId: string): Promise<Buffer | null> {
+    let entity: Api.TypeUser | Api.TypeChat;
+    try {
+      const found = await client.getEntity(chatId);
+      if (Array.isArray(found)) return null;
+      entity = found;
+    } catch (error) {
+      if (isMissingEntity(error)) return null;
+      throw error;
+    }
+    const photoId = chatPhotoId(entity);
+    if (!photoId) return null;
+    const cached = this.photos.get(photoId);
+    if (cached) return cached;
+    const pending = this.photoLoads.get(photoId);
+    if (pending) return pending;
+    const load = this.fetchChatPhoto(client, entity, photoId).finally(() => this.photoLoads.delete(photoId));
+    this.photoLoads.set(photoId, load);
+    return load;
+  }
+
+  private async fetchChatPhoto(client: TelegramClient, entity: Api.TypeUser | Api.TypeChat, photoId: string) {
+    try {
+      const bytes = await client.downloadProfilePhoto(entity, { isBig: false });
+      if (!Buffer.isBuffer(bytes) || bytes.length === 0) return null;
+      if (this.photos.size >= PHOTO_CACHE_LIMIT) {
+        const oldest = this.photos.keys().next().value;
+        if (oldest) this.photos.delete(oldest);
+      }
+      this.photos.set(photoId, bytes);
+      return bytes;
+    } catch (error) {
+      if (error instanceof errors.FloodWaitError) {
+        this.logger.warn(`Telegram pediu espera de ${error.seconds}s ao baixar a foto ${photoId}`);
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**

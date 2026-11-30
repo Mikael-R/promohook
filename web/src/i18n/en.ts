@@ -136,6 +136,7 @@ export const en = {
     archived: 'Archived',
     left: 'You left this group',
     monitor: 'Monitor {title}',
+    openChat: 'Open {title} on Telegram',
     keywordsTitle: 'Words',
     keywordsDescription:
       'You are notified when a message contains any of them. Whole words, ignoring case and accents.',
