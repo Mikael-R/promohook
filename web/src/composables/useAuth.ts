@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { persistLocale } from '@/i18n'
 import { api, ApiError, tokenStorage } from '@/lib/api'
 
 export interface User {
@@ -22,6 +23,7 @@ export function useAuth() {
   function applySession(result: LoginResponse) {
     tokenStorage.set(result.accessToken)
     user.value = result.user
+    void persistLocale()
   }
 
   async function register(name: string, email: string, password: string) {

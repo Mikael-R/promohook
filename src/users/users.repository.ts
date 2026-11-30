@@ -31,7 +31,9 @@ export class UsersRepository {
     return this.db.select(detailColumns).from(users).orderBy(asc(users.name), asc(users.id));
   }
 
-  async create(data: Omit<UserDetails, 'id' | 'createdAt'> & { passwordHash: string }): Promise<UserDetails> {
+  async create(
+    data: Omit<UserDetails, 'id' | 'createdAt'> & { passwordHash: string; locale?: 'en' | 'pt' },
+  ): Promise<UserDetails> {
     const [user] = await this.db.insert(users).values(data).returning(detailColumns);
     return user;
   }
@@ -61,6 +63,10 @@ export class UsersRepository {
 
   async updatePasswordHash(id: number, passwordHash: string) {
     await this.db.update(users).set({ passwordHash }).where(eq(users.id, id));
+  }
+
+  async updateLocale(id: number, locale: 'en' | 'pt') {
+    await this.db.update(users).set({ locale }).where(eq(users.id, id));
   }
 
   /** Creates the user, or updates name, password and role when the email already exists. */

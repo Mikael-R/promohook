@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { BellRingIcon, LoaderCircleIcon, LogOutIcon, RefreshCwIcon } from '@lucide/vue'
 import TelegramChatsCard from '@/components/telegram/TelegramChatsCard.vue'
@@ -18,10 +19,11 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
 import { telegramApi, type TelegramStatus } from '@/lib/telegram'
 import { initials } from '@/lib/utils'
 
+const { t } = useI18n()
 const status = ref<TelegramStatus | null>(null)
 const loading = ref(true)
 const loadError = ref<string | null>(null)
@@ -29,10 +31,6 @@ const testing = ref(false)
 const disconnectOpen = ref(false)
 const disconnecting = ref(false)
 let pollTimer: ReturnType<typeof setTimeout> | undefined
-
-function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Não foi possível conectar ao servidor'
-}
 
 async function load() {
   clearTimeout(pollTimer)
@@ -48,7 +46,7 @@ async function load() {
 }
 
 async function onConnected() {
-  toast.success('Telegram conectado')
+  toast.success(t('telegram.connected'))
   await load()
 }
 
@@ -56,7 +54,7 @@ async function sendTest() {
   testing.value = true
   try {
     await telegramApi.sendTest()
-    toast.success('Teste enviado', { description: `Confira a conversa com @${status.value?.bot}.` })
+    toast.success(t('telegram.testSent'), { description: t('telegram.testSentDescription', { bot: status.value?.bot }) })
   } catch (error) {
     toast.error(errorMessage(error))
   } finally {
@@ -69,7 +67,7 @@ async function disconnect() {
   try {
     await telegramApi.disconnect()
     disconnectOpen.value = false
-    toast.success('Telegram desconectado')
+    toast.success(t('telegram.disconnected'))
     await load()
   } catch (error) {
     toast.error(errorMessage(error))
@@ -85,15 +83,13 @@ onUnmounted(() => clearTimeout(pollTimer))
 <template>
   <div class="flex flex-col gap-6">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Telegram</h1>
-      <p class="text-muted-foreground text-sm">
-        Receba no celular só as promoções que interessam, mesmo com os grupos silenciados.
-      </p>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ t('telegram.title') }}</h1>
+      <p class="text-muted-foreground text-sm">{{ t('telegram.description') }}</p>
     </div>
 
     <div v-if="loading" class="text-muted-foreground flex items-center justify-center gap-2 py-16 text-sm">
       <LoaderCircleIcon class="size-4 animate-spin" />
-      Carregando…
+      {{ t('common.loading') }}
     </div>
 
     <Card v-else-if="loadError">
@@ -101,20 +97,26 @@ onUnmounted(() => clearTimeout(pollTimer))
         <p class="text-destructive text-sm">{{ loadError }}</p>
         <Button variant="outline" @click="load">
           <RefreshCwIcon />
-          Tentar novamente
+          {{ t('common.retry') }}
         </Button>
       </CardContent>
     </Card>
 
     <Card v-else-if="status && !status.configured">
       <CardContent class="flex flex-col gap-2 py-2 text-sm">
-        <p class="font-medium">O Telegram ainda não está configurado no servidor.</p>
-        <p class="text-muted-foreground">
-          Crie um app em <a href="https://my.telegram.org/apps" target="_blank" rel="noopener" class="underline">my.telegram.org</a>
-          e um bot com o <a href="https://t.me/BotFather" target="_blank" rel="noopener" class="underline">@BotFather</a>, e
-          defina <code>TELEGRAM_API_ID</code>, <code>TELEGRAM_API_HASH</code> e <code>TELEGRAM_BOT_TOKEN</code> no
-          <code>.env</code>.
-        </p>
+        <p class="font-medium">{{ t('telegram.notConfiguredTitle') }}</p>
+        <i18n-t keypath="telegram.notConfiguredBody" tag="p" class="text-muted-foreground" scope="global">
+          <template #apps>
+            <a href="https://my.telegram.org/apps" target="_blank" rel="noopener" class="underline">my.telegram.org</a>
+          </template>
+          <template #bot>
+            <a href="https://t.me/BotFather" target="_blank" rel="noopener" class="underline">@BotFather</a>
+          </template>
+          <template #apiId><code>TELEGRAM_API_ID</code></template>
+          <template #apiHash><code>TELEGRAM_API_HASH</code></template>
+          <template #botToken><code>TELEGRAM_BOT_TOKEN</code></template>
+          <template #env><code>.env</code></template>
+        </i18n-t>
       </CardContent>
     </Card>
 
@@ -132,11 +134,11 @@ onUnmounted(() => clearTimeout(pollTimer))
                 <span class="truncate font-medium">{{ status.account.name }}</span>
                 <Badge v-if="status.account.online">
                   <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                  Monitorando
+                  {{ t('telegram.monitoring') }}
                 </Badge>
                 <Badge v-else variant="secondary">
                   <LoaderCircleIcon class="animate-spin" />
-                  Conectando
+                  {{ t('telegram.connecting') }}
                 </Badge>
               </div>
               <p class="text-muted-foreground truncate text-sm">
@@ -148,22 +150,23 @@ onUnmounted(() => clearTimeout(pollTimer))
             <Button variant="outline" class="flex-1 sm:flex-none" :disabled="testing" @click="sendTest">
               <LoaderCircleIcon v-if="testing" class="animate-spin" />
               <BellRingIcon v-else />
-              Enviar teste
+              {{ t('telegram.sendTest') }}
             </Button>
             <Button variant="ghost" class="text-destructive hover:text-destructive flex-1 sm:flex-none" @click="disconnectOpen = true">
               <LogOutIcon />
-              Desconectar
+              {{ t('telegram.disconnect') }}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      <p class="text-muted-foreground -mt-2 text-sm">
-        Os alertas chegam na hora pelo bot
-        <a :href="`https://t.me/${status.bot}`" target="_blank" rel="noopener" class="text-foreground font-medium underline"
-          >@{{ status.bot }}</a
-        >. Não silencie a conversa com ele.
-      </p>
+      <i18n-t keypath="telegram.alerts" tag="p" class="text-muted-foreground -mt-2 text-sm" scope="global">
+        <template #bot>
+          <a :href="`https://t.me/${status.bot}`" target="_blank" rel="noopener" class="text-foreground font-medium underline"
+            >@{{ status.bot }}</a
+          >
+        </template>
+      </i18n-t>
 
       <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <TelegramKeywordsCard />
@@ -174,17 +177,14 @@ onUnmounted(() => clearTimeout(pollTimer))
     <AlertDialog v-model:open="disconnectOpen">
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Desconectar o Telegram?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A sessão do PromoHook é encerrada no Telegram e os alertas param. Suas palavras e grupos ficam salvos para
-            quando você conectar de novo.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{{ t('telegram.disconnectTitle') }}</AlertDialogTitle>
+          <AlertDialogDescription>{{ t('telegram.disconnectBody') }}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel :disabled="disconnecting">Cancelar</AlertDialogCancel>
+          <AlertDialogCancel :disabled="disconnecting">{{ t('common.cancel') }}</AlertDialogCancel>
           <Button variant="destructive" :disabled="disconnecting" @click="disconnect">
             <LoaderCircleIcon v-if="disconnecting" class="animate-spin" />
-            Desconectar
+            {{ t('telegram.disconnect') }}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

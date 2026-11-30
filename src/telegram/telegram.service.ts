@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { t } from '@nestjs/i18n';
 import type { TelegramClient } from 'telegram';
 import { normalizeKeyword } from './keywords.js';
 import { BotApiError, TelegramBot } from './telegram-bot.service.js';
@@ -73,7 +74,7 @@ export class TelegramService {
   async sendCode(userId: number, phone: string) {
     this.requireConfigured();
     if (await this.repository.findAccount(userId)) {
-      throw new ConflictException('Sua conta do Telegram já está conectada. Desconecte antes de trocar');
+      throw new ConflictException(t('errors.telegram.alreadyConnected'));
     }
     return this.login.sendCode(userId, phone);
   }
@@ -87,10 +88,10 @@ export class TelegramService {
   async sendTest(userId: number) {
     await this.client(userId);
     try {
-      await this.clients.notify(userId, '✅ <b>PromoHook</b>\nTudo certo! É assim que os alertas das suas palavras vão chegar.');
+      await this.clients.notify(userId, t('telegram.test'));
     } catch (error) {
       if (error instanceof BotApiError) {
-        throw new BadGatewayException(`O bot do Telegram recusou a mensagem: ${error.message}`);
+        throw new BadGatewayException(t('errors.telegram.botRejected', { args: { message: error.message } }));
       }
       toHttpError(error);
     }
@@ -112,7 +113,7 @@ export class TelegramService {
   async monitorChat(userId: number, chatId: string) {
     const find = (chats: DialogChat[]) => chats.find((chat) => chat.chatId === chatId);
     const chat = find(await this.loadDialogs(userId, false)) ?? find(await this.loadDialogs(userId, true));
-    if (!chat) throw new NotFoundException('Grupo não encontrado entre as suas conversas do Telegram');
+    if (!chat) throw new NotFoundException(t('errors.telegram.chatNotFound'));
     await this.repository.addChat(userId, { chatId, title: chat.title, kind: chat.kind });
     await this.clients.reload(userId);
   }
@@ -132,21 +133,19 @@ export class TelegramService {
       await this.clients.reload(userId);
       return created;
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException('Esta palavra já está na lista');
+      if (isUniqueViolation(error)) throw new ConflictException(t('errors.telegram.keywordTaken'));
       throw error;
     }
   }
 
   async removeKeyword(userId: number, id: number) {
-    if (!(await this.repository.removeKeyword(userId, id))) throw new NotFoundException('Palavra não encontrada');
+    if (!(await this.repository.removeKeyword(userId, id))) throw new NotFoundException(t('errors.telegram.keywordNotFound'));
     await this.clients.reload(userId);
   }
 
   private requireConfigured() {
     if (!this.clients.configured) {
-      throw new ServiceUnavailableException(
-        'O Telegram não está configurado no servidor (TELEGRAM_API_ID, TELEGRAM_API_HASH e TELEGRAM_BOT_TOKEN)',
-      );
+      throw new ServiceUnavailableException(t('errors.telegram.notConfigured'));
     }
   }
 
@@ -156,9 +155,9 @@ export class TelegramService {
     try {
       client = await this.clients.connect(userId);
     } catch {
-      throw new ServiceUnavailableException('Não foi possível conectar ao Telegram agora. Tente de novo em instantes');
+      throw new ServiceUnavailableException(t('errors.telegram.unavailable'));
     }
-    if (!client) throw new ConflictException('Conecte sua conta do Telegram primeiro');
+    if (!client) throw new ConflictException(t('errors.telegram.connectFirst'));
     return client;
   }
 

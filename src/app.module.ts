@@ -1,12 +1,21 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Module } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
+import {
+  AcceptLanguageLocaleResolver,
+  HeaderLocaleResolver,
+  I18nModule,
+  I18nStandardSchemaValidationPipe,
+  JsonI18nLoader,
+} from '@nestjs/i18n';
 import { createObserveModule } from '@nestjs/observe';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { AuthModule } from './auth/auth.module.js';
+import './i18n/translations.js';
 import { AppConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './db/database.module.js';
@@ -28,6 +37,12 @@ const webDist = join(import.meta.dirname, '..', 'web', 'dist');
       runtimeMetrics: !process.versions?.['webcontainer'],
       serviceId: 'promohook',
       http: { ignore: ['/health', '/ready'] },
+    }),
+    I18nModule.forRoot({
+      defaultLocale: 'pt',
+      supportedLocales: ['en', 'pt'],
+      loader: new JsonI18nLoader({ path: join(import.meta.dirname, 'i18n') }),
+      resolvers: [new HeaderLocaleResolver('x-lang'), new AcceptLanguageLocaleResolver()],
     }),
     AppConfigModule,
     DatabaseModule,
@@ -51,5 +66,6 @@ const webDist = join(import.meta.dirname, '..', 'web', 'dist');
       ? [ServeStaticModule.forRoot({ rootPath: webDist, exclude: ['/api/{*path}', '/health', '/ready'] })]
       : []),
   ],
+  providers: [{ provide: APP_PIPE, useValue: new I18nStandardSchemaValidationPipe() }],
 })
 export class AppModule {}

@@ -1,3 +1,4 @@
+import { i18nIssueMessage } from '@nestjs/i18n';
 import { z } from 'zod';
 
 export const sendCodeSchema = z.object({
@@ -5,22 +6,22 @@ export const sendCodeSchema = z.object({
     .string()
     .trim()
     .transform((phone) => phone.replace(/[\s().-]/g, ''))
-    .pipe(z.string().regex(/^\+?\d{8,15}$/, 'Informe o telefone com DDI e DDD, ex.: +55 11 91234-5678'))
+    .pipe(z.string().regex(/^\+?\d{8,15}$/, i18nIssueMessage('validation.phoneInvalid')))
     .transform((phone) => (phone.startsWith('+') ? phone : `+${phone}`)),
 });
 export type SendCode = z.infer<typeof sendCodeSchema>;
 
 export const verifyCodeSchema = z.object({
-  code: z.string().trim().regex(/^\d{4,8}$/, 'O código tem só números'),
+  code: z.string().trim().regex(/^\d{4,8}$/, i18nIssueMessage('validation.codeDigits')),
 });
 export type VerifyCode = z.infer<typeof verifyCodeSchema>;
 
 export const verifyPasswordSchema = z.object({
-  password: z.string().min(1, 'Informe a senha').max(256),
+  password: z.string().min(1, i18nIssueMessage('validation.passwordRequired')).max(256),
 });
 export type VerifyPassword = z.infer<typeof verifyPasswordSchema>;
 
-export const chatIdSchema = z.string().regex(/^-?\d{1,20}$/, 'Grupo inválido');
+export const chatIdSchema = z.string().regex(/^-?\d{1,20}$/, i18nIssueMessage('validation.chatInvalid'));
 
 export const listChatsQuerySchema = z.stringbool().optional().default(false);
 
@@ -30,7 +31,7 @@ export const createKeywordSchema = z.object({
   keyword: z
     .string()
     .trim()
-    .min(2, 'A palavra precisa ter pelo menos 2 caracteres')
-    .max(100, 'A palavra pode ter no máximo 100 caracteres'),
+    .min(2, i18nIssueMessage('validation.keywordTooShort'))
+    .max(100, i18nIssueMessage('validation.keywordTooLong')),
 });
 export type CreateKeyword = z.infer<typeof createKeywordSchema>;

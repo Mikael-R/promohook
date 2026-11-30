@@ -1,17 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ConnectionService, UserConnection } from '@/lib/users'
 
+const { t } = useI18n()
 const props = defineProps<{ connections: UserConnection[] }>()
 
 /** Every service a user can link, linked or not. */
-const services: { service: ConnectionService; label: string }[] = [{ service: 'telegram', label: 'Telegram' }]
+const services: ConnectionService[] = ['telegram']
 
 const items = computed(() =>
-  services.map(({ service, label }) => {
+  services.map((service) => {
     const connected = props.connections.some((item) => item.service === service && item.online)
-    return { service, connected, tip: connected ? `${label} conectado` : `${label} não conectado` }
+    return {
+      service,
+      connected,
+      tip: t(connected ? 'users.telegramConnected' : 'users.telegramDisconnected'),
+    }
   }),
 )
 </script>

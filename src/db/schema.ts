@@ -8,6 +8,8 @@ export const users = pgTable('users', {
   email: text().notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   role: userRole().notNull().default('user'),
+  /** UI language, also used for Telegram alerts. `en` or `pt`. */
+  locale: text().notNull().default('pt'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

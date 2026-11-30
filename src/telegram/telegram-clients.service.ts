@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { I18nService } from '@nestjs/i18n';
 import { Api, TelegramClient } from 'telegram';
 import { NewMessage, type NewMessageEvent } from 'telegram/events/index.js';
 import { LogLevel, Logger as GramLogger } from 'telegram/extensions/Logger.js';
@@ -51,6 +52,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     private readonly repository: TelegramRepository,
     private readonly cipher: SessionCipher,
     private readonly bot: TelegramBot,
+    private readonly i18n: I18nService,
     config: ConfigService<Env, true>,
   ) {
     this.apiId = config.get('TELEGRAM_API_ID', { infer: true });
@@ -66,13 +68,13 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     return { apiId: this.apiId!, apiHash: this.apiHash! };
   }
 
-  createClient(session = '') {
+  createClient(session = '', langCode: 'en' | 'pt' = 'pt') {
     const client = new TelegramClient(new StringSession(session), this.apiId!, this.apiHash!, {
       connectionRetries: 5,
       deviceModel: 'PromoHook',
       systemVersion: 'Server',
       appVersion: '1.0',
-      langCode: 'pt',
+      langCode,
       baseLogger: new GramLogger(LogLevel.NONE),
     });
     client.onError = async (error) => this.logger.debug(`Telegram: ${error.message}`);
@@ -123,7 +125,7 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
       await this.repository.deleteAccount(userId);
       return null;
     }
-    const client = this.createClient(session);
+    const client = this.createClient(session, await this.repository.findLocale(userId));
     try {
       await client.connect();
       await client.getMe();
@@ -249,11 +251,15 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
 
     const text = message.message.length > MAX_TEXT_LENGTH ? `${message.message.slice(0, MAX_TEXT_LENGTH)}…` : message.message;
     const link = messageLink(chatId, message.id);
+    const locale = await this.repository.findLocale(userId);
     const html = [
-      `🔔 <b>${escapeHtml(matches.join(', '))}</b> em <b>${escapeHtml(title)}</b>`,
+      this.i18n.t('telegram.alertHeading', {
+        locale,
+        args: { words: escapeHtml(matches.join(', ')), chat: escapeHtml(title) },
+      }),
       '',
       escapeHtml(text),
-      ...(link ? ['', `<a href="${link}">Abrir mensagem no grupo</a>`] : []),
+      ...(link ? ['', `<a href="${link}">${this.i18n.t('telegram.alertOpen', { locale })}</a>`] : []),
     ].join('\n');
 
     try {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { LoaderCircleIcon, SendIcon } from '@lucide/vue'
 import PhoneInput from '@/components/PhoneInput.vue'
 import { Button } from '@/components/ui/button'
@@ -7,9 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
 import { formatPhone } from '@/lib/phone'
 import { telegramApi, type LoginStep } from '@/lib/telegram'
 
+const { t } = useI18n()
 const props = defineProps<{ login: LoginStep | null }>()
 const emit = defineEmits<{ connected: [] }>()
 
@@ -21,10 +24,6 @@ const code = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref<string | null>(null)
-
-function errorMessage(e: unknown) {
-  return e instanceof ApiError ? e.message : 'Não foi possível conectar ao servidor'
-}
 
 async function run(action: () => Promise<void>) {
   error.value = null
@@ -74,35 +73,32 @@ async function restart() {
       <div class="bg-primary/10 text-primary mb-2 flex size-10 items-center justify-center rounded-md">
         <SendIcon class="size-5" />
       </div>
-      <CardTitle class="text-xl">Conectar o Telegram</CardTitle>
-      <CardDescription>
-        O PromoHook entra na sua conta para ler os grupos que você escolher e te avisar, numa mensagem para você mesmo,
-        quando aparecer uma das suas palavras.
-      </CardDescription>
+      <CardTitle class="text-xl">{{ t('telegram.connectTitle') }}</CardTitle>
+      <CardDescription>{{ t('telegram.connectDescription') }}</CardDescription>
     </CardHeader>
     <CardContent class="flex flex-col gap-4">
       <form v-if="step === 'phone'" class="flex flex-col gap-4" @submit.prevent="sendCode">
         <div class="grid gap-2">
-          <Label for="telegram-phone">Telefone da conta</Label>
+          <Label for="telegram-phone">{{ t('telegram.phone') }}</Label>
           <PhoneInput
             id="telegram-phone"
             v-model="phone"
-            placeholder="+55 (11) 91234-5678"
+            :placeholder="t('telegram.phonePlaceholder')"
             required
             :aria-invalid="!!error"
           />
-          <p class="text-muted-foreground text-xs">Com DDI (55 no Brasil) e DDD. O código chega no app do Telegram.</p>
+          <p class="text-muted-foreground text-xs">{{ t('telegram.phoneHint') }}</p>
         </div>
         <p v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</p>
         <Button type="submit" size="lg" :disabled="loading">
           <LoaderCircleIcon v-if="loading" class="animate-spin" />
-          Enviar código
+          {{ t('telegram.sendCode') }}
         </Button>
       </form>
 
       <form v-else-if="step === 'code'" class="flex flex-col gap-4" @submit.prevent="verifyCode">
         <div class="grid gap-2">
-          <Label for="telegram-code">Código de login</Label>
+          <Label for="telegram-code">{{ t('telegram.code') }}</Label>
           <Input
             id="telegram-code"
             v-model="code"
@@ -113,21 +109,23 @@ async function restart() {
             required
             :aria-invalid="!!error"
           />
-          <p class="text-muted-foreground text-xs">
-            Enviado pelo Telegram para <strong class="text-foreground">{{ formatPhone(phone) }}</strong>.
-          </p>
+          <i18n-t keypath="telegram.codeSent" tag="p" class="text-muted-foreground text-xs" scope="global">
+            <template #phone>
+              <strong class="text-foreground">{{ formatPhone(phone) }}</strong>
+            </template>
+          </i18n-t>
         </div>
         <p v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</p>
         <Button type="submit" size="lg" :disabled="loading">
           <LoaderCircleIcon v-if="loading" class="animate-spin" />
-          Confirmar
+          {{ t('telegram.confirm') }}
         </Button>
-        <Button type="button" variant="ghost" :disabled="loading" @click="restart">Usar outro número</Button>
+        <Button type="button" variant="ghost" :disabled="loading" @click="restart">{{ t('telegram.otherNumber') }}</Button>
       </form>
 
       <form v-else class="flex flex-col gap-4" @submit.prevent="verifyPassword">
         <div class="grid gap-2">
-          <Label for="telegram-password">Senha da verificação em duas etapas</Label>
+          <Label for="telegram-password">{{ t('telegram.twoFactor') }}</Label>
           <Input
             id="telegram-password"
             v-model="password"
@@ -136,20 +134,17 @@ async function restart() {
             required
             :aria-invalid="!!error"
           />
-          <p v-if="hint" class="text-muted-foreground text-xs">Dica: {{ hint }}</p>
+          <p v-if="hint" class="text-muted-foreground text-xs">{{ t('telegram.hint', { hint }) }}</p>
         </div>
         <p v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</p>
         <Button type="submit" size="lg" :disabled="loading">
           <LoaderCircleIcon v-if="loading" class="animate-spin" />
-          Entrar
+          {{ t('auth.login') }}
         </Button>
-        <Button type="button" variant="ghost" :disabled="loading" @click="restart">Recomeçar</Button>
+        <Button type="button" variant="ghost" :disabled="loading" @click="restart">{{ t('telegram.restart') }}</Button>
       </form>
 
-      <p class="text-muted-foreground border-t pt-4 text-xs">
-        A sessão fica guardada criptografada no servidor. Você pode encerrá-la aqui ou no Telegram, em Configurações ›
-        Dispositivos.
-      </p>
+      <p class="text-muted-foreground border-t pt-4 text-xs">{{ t('telegram.sessionNote') }}</p>
     </CardContent>
   </Card>
 </template>

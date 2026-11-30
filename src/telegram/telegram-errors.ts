@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
+import { t } from '@nestjs/i18n';
 import { errors } from 'telegram';
 
 const REVOKED = new Set([
@@ -11,15 +12,15 @@ const REVOKED = new Set([
   'USER_DEACTIVATED_BAN',
 ]);
 
-const MESSAGES: Record<string, string> = {
-  PHONE_NUMBER_INVALID: 'Número de telefone inválido. Use o formato internacional, ex.: +55 11 91234-5678',
-  PHONE_NUMBER_BANNED: 'Este número está banido do Telegram',
-  PHONE_NUMBER_FLOOD: 'Muitas tentativas com este número. Tente mais tarde',
-  PHONE_CODE_INVALID: 'Código inválido',
-  PHONE_CODE_EMPTY: 'Informe o código',
-  PASSWORD_HASH_INVALID: 'Senha incorreta',
-  API_ID_INVALID: 'TELEGRAM_API_ID ou TELEGRAM_API_HASH inválidos',
-};
+const MESSAGES = {
+  PHONE_NUMBER_INVALID: 'errors.telegram.phoneInvalid',
+  PHONE_NUMBER_BANNED: 'errors.telegram.phoneBanned',
+  PHONE_NUMBER_FLOOD: 'errors.telegram.phoneFlood',
+  PHONE_CODE_INVALID: 'errors.telegram.codeInvalid',
+  PHONE_CODE_EMPTY: 'errors.telegram.codeEmpty',
+  PASSWORD_HASH_INVALID: 'errors.telegram.passwordInvalid',
+  API_ID_INVALID: 'errors.telegram.apiInvalid',
+} as const;
 
 export function rpcErrorMessage(error: unknown) {
   return error instanceof errors.RPCError ? error.errorMessage : undefined;
@@ -36,11 +37,11 @@ export function toHttpError(error: unknown): never {
   if (error instanceof errors.FloodWaitError) {
     const minutes = Math.max(1, Math.ceil(error.seconds / 60));
     throw new HttpException(
-      `O Telegram bloqueou novas tentativas por ${minutes} min. Tente de novo depois`,
+      t('errors.telegram.floodWait', { args: { count: minutes } }),
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
   const message = rpcErrorMessage(error);
-  if (message && MESSAGES[message]) throw new BadRequestException(MESSAGES[message]);
+  if (message && message in MESSAGES) throw new BadRequestException(t(MESSAGES[message as keyof typeof MESSAGES]));
   throw error;
 }

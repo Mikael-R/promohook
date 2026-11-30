@@ -1,0 +1,13 @@
+{
+  "nameRequired": "Informe o nome",
+  "nameTooLong": "O nome pode ter no máximo 100 caracteres",
+  "emailInvalid": "E-mail inválido",
+  "passwordTooShort": "A senha precisa ter pelo menos 8 caracteres",
+  "passwordRequired": "Informe a senha",
+  "updateEmpty": "Informe ao menos um campo para atualizar",
+  "phoneInvalid": "Informe o telefone com DDI e DDD, ex.: +55 11 91234-5678",
+  "codeDigits": "O código tem só números",
+  "chatInvalid": "Grupo inválido",
+  "keywordTooShort": "A palavra precisa ter pelo menos 2 caracteres",
+  "keywordTooLong": "A palavra pode ter no máximo 100 caracteres"
+}

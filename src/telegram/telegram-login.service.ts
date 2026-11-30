@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, type OnApplicationShutdown } from '@nestjs/common';
+import { I18nContext, t } from '@nestjs/i18n';
+import { requestLocale } from '../i18n/locale.js';
 import { Api, TelegramClient } from 'telegram';
 import { computeCheck } from 'telegram/Password.js';
 import type { StringSession } from 'telegram/sessions/index.js';
@@ -28,6 +30,7 @@ export class TelegramLoginService implements OnApplicationShutdown {
     private readonly clients: TelegramClients,
     private readonly repository: TelegramRepository,
     private readonly cipher: SessionCipher,
+    private readonly i18n: I18nContext,
   ) {}
 
   current(userId: number): LoginStep | null {
@@ -40,7 +43,7 @@ export class TelegramLoginService implements OnApplicationShutdown {
 
   async sendCode(userId: number, phone: string): Promise<LoginStep> {
     await this.cancel(userId);
-    const client = this.clients.createClient();
+    const client = this.clients.createClient('', requestLocale(this.i18n));
     try {
       await client.connect();
       const { phoneCodeHash } = await client.sendCode(this.clients.credentials, phone);
@@ -61,7 +64,7 @@ export class TelegramLoginService implements OnApplicationShutdown {
       );
       if (result instanceof Api.auth.AuthorizationSignUpRequired) {
         await this.cancel(userId);
-        throw new BadRequestException('Este número não tem conta no Telegram');
+        throw new BadRequestException(t('errors.telegram.noAccount'));
       }
     } catch (error) {
       const message = rpcErrorMessage(error);
@@ -72,7 +75,7 @@ export class TelegramLoginService implements OnApplicationShutdown {
       }
       if (message === 'PHONE_CODE_EXPIRED') {
         await this.cancel(userId);
-        throw new BadRequestException('O código expirou. Peça um novo');
+        throw new BadRequestException(t('errors.telegram.codeExpired'));
       }
       toHttpError(error);
     }
@@ -106,7 +109,7 @@ export class TelegramLoginService implements OnApplicationShutdown {
   private require(userId: number, step: LoginStep['step']) {
     const login = this.pending.get(userId);
     if (!login || this.current(userId)?.step !== step) {
-      throw new ConflictException('Nenhum login em andamento. Informe o telefone de novo');
+      throw new ConflictException(t('errors.telegram.loginExpired'));
     }
     return login;
   }

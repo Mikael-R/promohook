@@ -7,6 +7,11 @@
     <title>Promoh</title>
     <script>
       (function () {
+        var stored = localStorage.getItem('promohook.locale')
+        var lang = stored === 'en' || stored === 'pt'
+          ? stored
+          : (navigator.language || '').toLowerCase().indexOf('en') === 0 ? 'en' : 'pt'
+        document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'
         var theme = localStorage.getItem('promohook.theme')
         if (theme === 'dark' || ((!theme || theme === 'auto') && matchMedia('(prefers-color-scheme: dark)').matches)) {
           document.documentElement.classList.add('dark')

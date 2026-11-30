@@ -1,5 +1,6 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
+import { i18n } from '@/i18n'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -14,7 +15,7 @@ const router = createRouter({
       path: '/cadastro',
       name: 'register',
       component: () => import('@/views/RegisterView.vue'),
-      meta: { guestOnly: true, title: 'Criar conta' },
+      meta: { guestOnly: true, titleKey: 'auth.registerTitle' },
     },
     {
       path: '/',
@@ -25,19 +26,19 @@ const router = createRouter({
           path: '',
           name: 'home',
           component: () => import('@/views/HomeView.vue'),
-          meta: { title: 'Início' },
+          meta: { titleKey: 'nav.home' },
         },
         {
           path: 'telegram',
           name: 'telegram',
           component: () => import('@/views/TelegramView.vue'),
-          meta: { title: 'Telegram' },
+          meta: { titleKey: 'telegram.title' },
         },
         {
           path: 'users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),
-          meta: { title: 'Usuários', requiresAdmin: true },
+          meta: { titleKey: 'users.title', requiresAdmin: true },
         },
       ],
     },
@@ -55,8 +56,13 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAdmin && user.value?.role !== 'admin') return { name: 'home' }
 })
 
+export function applyDocumentTitle(to: RouteLocationNormalized) {
+  const title = to.meta.titleKey ? i18n.global.t(to.meta.titleKey) : ''
+  document.title = title ? `${title} · PromoHook` : 'PromoHook'
+}
+
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · PromoHook` : 'PromoHook'
+  applyDocumentTitle(to)
 })
 
 export default router

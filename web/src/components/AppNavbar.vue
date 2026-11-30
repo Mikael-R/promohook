@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { HomeIcon, LogOutIcon, MenuIcon, SendIcon, UsersIcon, WebhookIcon } from '@lucide/vue'
+import LocaleToggle from '@/components/LocaleToggle.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -26,14 +28,15 @@ import { initials } from '@/lib/utils'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const { user, logout } = useAuth()
 
 const menuOpen = ref(false)
 
 const links = computed(() => [
-  { name: 'home', label: 'Início', icon: HomeIcon },
+  { name: 'home', label: t('nav.home'), icon: HomeIcon },
   { name: 'telegram', label: 'Telegram', icon: SendIcon },
-  ...(user.value?.role === 'admin' ? [{ name: 'users', label: 'Usuários', icon: UsersIcon }] : []),
+  ...(user.value?.role === 'admin' ? [{ name: 'users', label: t('nav.users'), icon: UsersIcon }] : []),
 ])
 
 async function onLogout() {
@@ -47,7 +50,7 @@ async function onLogout() {
     <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
       <Sheet v-model:open="menuOpen">
         <SheetTrigger as-child>
-          <Button variant="ghost" size="icon" class="-ml-2 md:hidden" aria-label="Abrir menu">
+          <Button variant="ghost" size="icon" class="-ml-2 md:hidden" :aria-label="t('nav.openMenu')">
             <MenuIcon />
           </Button>
         </SheetTrigger>
@@ -59,9 +62,9 @@ async function onLogout() {
               </span>
               PromoHook
             </SheetTitle>
-            <SheetDescription class="sr-only">Navegação principal</SheetDescription>
+            <SheetDescription class="sr-only">{{ t('nav.main') }}</SheetDescription>
           </SheetHeader>
-          <nav class="flex flex-col gap-1 p-2" aria-label="Principal">
+          <nav class="flex flex-col gap-1 p-2" :aria-label="t('nav.main')">
             <RouterLink
               v-for="link in links"
               :key="link.name"
@@ -88,7 +91,7 @@ async function onLogout() {
         PromoHook
       </RouterLink>
 
-      <nav class="ml-6 hidden items-center gap-1 md:flex" aria-label="Principal">
+      <nav class="ml-6 hidden items-center gap-1 md:flex" :aria-label="t('nav.main')">
         <RouterLink
           v-for="link in links"
           :key="link.name"
@@ -106,13 +109,14 @@ async function onLogout() {
       </nav>
 
       <div class="ml-auto flex items-center gap-1">
+        <LocaleToggle />
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button
               variant="ghost"
               class="h-9 cursor-pointer gap-2 px-1.5 hover:bg-primary/12! aria-expanded:bg-primary/12! sm:px-2"
-              aria-label="Menu da conta"
+              :aria-label="t('nav.account')"
             >
               <Avatar class="size-7">
                 <AvatarFallback class="text-xs">{{ initials(user?.name ?? '') }}</AvatarFallback>
@@ -128,7 +132,7 @@ async function onLogout() {
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" @select="onLogout">
               <LogOutIcon />
-              Sair
+              {{ t('nav.logout') }}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

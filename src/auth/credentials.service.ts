@@ -1,5 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
+import { I18nContext, t } from '@nestjs/i18n';
+import { requestLocale } from '../i18n/locale.js';
 import type { Register } from '../users/users.schemas.js';
 import { UsersRepository, type User } from '../users/users.repository.js';
 
@@ -15,16 +17,23 @@ export class CredentialsService {
   constructor(
     private readonly users: UsersRepository,
     private readonly passwordHasher: PasswordHasher,
+    private readonly i18n: I18nContext,
   ) {}
 
   /** Creates a regular user. A duplicate email is a 409. */
   async register({ name, email, password }: Register): Promise<User> {
     const passwordHash = await this.passwordHasher.hash(password);
     try {
-      const created = await this.users.create({ name, email, role: 'user', passwordHash });
+      const created = await this.users.create({
+        name,
+        email,
+        role: 'user',
+        passwordHash,
+        locale: requestLocale(this.i18n),
+      });
       return { id: created.id, name: created.name, email: created.email, role: created.role };
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException('Já existe um usuário com este e-mail');
+      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.emailTaken'));
       throw error;
     }
   }
@@ -38,5 +47,9 @@ export class CredentialsService {
       await this.users.updatePasswordHash(found.user.id, await this.passwordHasher.hash(password));
     }
     return found.user;
+  }
+
+  setLocale(userId: number, locale: 'en' | 'pt') {
+    return this.users.updateLocale(userId, locale);
   }
 }

@@ -1,0 +1,5 @@
+{
+  "test": "✅ <b>PromoHook</b>\nTudo certo! É assim que os alertas das suas palavras vão chegar.",
+  "alertHeading": "🔔 <b>{words}</b> em <b>{chat}</b>",
+  "alertOpen": "Abrir mensagem no grupo"
+}

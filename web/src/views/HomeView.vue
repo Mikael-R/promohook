@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ChevronRightIcon, SendIcon, UsersIcon } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/composables/useAuth'
 
+const { t } = useI18n()
 const { user } = useAuth()
 </script>
 
@@ -10,8 +12,8 @@ const { user } = useAuth()
   <div class="flex flex-col gap-6">
     <Card>
       <CardHeader>
-        <CardTitle class="text-xl sm:text-2xl">Olá, {{ user?.name }}!</CardTitle>
-        <CardDescription class="break-all">Você está autenticado como {{ user?.email }}.</CardDescription>
+        <CardTitle class="text-xl sm:text-2xl">{{ t('home.hello', { name: user?.name }) }}</CardTitle>
+        <CardDescription class="break-all">{{ t('home.signedInAs', { email: user?.email }) }}</CardDescription>
       </CardHeader>
     </Card>
 
@@ -25,7 +27,7 @@ const { user } = useAuth()
               </div>
               <div class="min-w-0 flex-1">
                 <CardTitle>Telegram</CardTitle>
-                <CardDescription>Escolha grupos e palavras para receber alertas de promoção</CardDescription>
+                <CardDescription>{{ t('home.telegramDescription') }}</CardDescription>
               </div>
               <ChevronRightIcon class="text-muted-foreground size-4 transition-transform group-hover:translate-x-0.5" />
             </div>
@@ -41,8 +43,8 @@ const { user } = useAuth()
                 <UsersIcon class="size-4" />
               </div>
               <div class="min-w-0 flex-1">
-                <CardTitle>Usuários</CardTitle>
-                <CardDescription>Cadastre e gerencie quem acessa o sistema</CardDescription>
+                <CardTitle>{{ t('nav.users') }}</CardTitle>
+                <CardDescription>{{ t('home.usersDescription') }}</CardDescription>
               </div>
               <ChevronRightIcon class="text-muted-foreground size-4 transition-transform group-hover:translate-x-0.5" />
             </div>

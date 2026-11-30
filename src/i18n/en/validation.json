@@ -1,0 +1,13 @@
+{
+  "nameRequired": "Enter a name",
+  "nameTooLong": "The name can be at most 100 characters",
+  "emailInvalid": "Invalid email",
+  "passwordTooShort": "The password must be at least 8 characters",
+  "passwordRequired": "Enter the password",
+  "updateEmpty": "Enter at least one field to update",
+  "phoneInvalid": "Enter the phone number with country and area code, e.g. +55 11 91234-5678",
+  "codeDigits": "The code is digits only",
+  "chatInvalid": "Invalid group",
+  "keywordTooShort": "The word must be at least 2 characters",
+  "keywordTooLong": "The word can be at most 100 characters"
+}

@@ -1,10 +1,18 @@
+import { i18nIssueMessage } from '@nestjs/i18n';
 import { z } from 'zod';
 
 export const userIdSchema = z.coerce.number().int().positive();
 
-const name = z.string().trim().min(1, 'Informe o nome').max(100, 'O nome pode ter no máximo 100 caracteres');
-const email = z.email('E-mail inválido').trim().toLowerCase();
-const password = z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres').max(1024);
+export const localeSchema = z.object({ locale: z.enum(['en', 'pt']) });
+export type LocaleInput = z.infer<typeof localeSchema>;
+
+const name = z
+  .string()
+  .trim()
+  .min(1, i18nIssueMessage('validation.nameRequired'))
+  .max(100, i18nIssueMessage('validation.nameTooLong'));
+const email = z.email(i18nIssueMessage('validation.emailInvalid')).trim().toLowerCase();
+const password = z.string().min(8, i18nIssueMessage('validation.passwordTooShort')).max(1024);
 const role = z.enum(['admin', 'user']);
 
 export const createUserSchema = z.object({ name, email, password, role: role.default('user') });
@@ -17,5 +25,5 @@ export type Register = z.infer<typeof registerSchema>;
 export const updateUserSchema = z
   .object({ name, email, password, role })
   .partial()
-  .refine((changes) => Object.keys(changes).length > 0, 'Informe ao menos um campo para atualizar');
+  .refine((changes) => Object.keys(changes).length > 0, i18nIssueMessage('validation.updateEmpty'));
 export type UpdateUser = z.infer<typeof updateUserSchema>;

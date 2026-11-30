@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import {
   LoaderCircleIcon,
@@ -34,10 +35,11 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useAuth } from '@/composables/useAuth'
-import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
 import { usersApi, type ManagedUser } from '@/lib/users'
 import { initials } from '@/lib/utils'
 
+const { t, locale } = useI18n()
 const { user: currentUser } = useAuth()
 
 const users = ref<ManagedUser[]>([])
@@ -52,8 +54,8 @@ const deleteOpen = ref(false)
 const deleting = ref<ManagedUser | null>(null)
 const removing = ref(false)
 
-const roleLabel = { admin: 'Administrador', user: 'Usuário' } as const
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+const dateLocale = computed(() => (locale.value === 'pt' ? 'pt-BR' : 'en'))
+const dateFormat = computed(() => new Intl.DateTimeFormat(dateLocale.value, { dateStyle: 'short' }))
 
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -62,10 +64,6 @@ const filtered = computed(() => {
     (user) => user.name.toLowerCase().includes(term) || user.email.toLowerCase().includes(term),
   )
 })
-
-function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Não foi possível conectar ao servidor'
-}
 
 async function load() {
   loading.value = true
@@ -92,11 +90,11 @@ function openEdit(user: ManagedUser) {
 function onSaved(saved: ManagedUser) {
   const index = users.value.findIndex((user) => user.id === saved.id)
   if (index === -1) {
-    users.value = [...users.value, saved].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-    toast.success('Usuário criado')
+    users.value = [...users.value, saved].sort((a, b) => a.name.localeCompare(b.name, dateLocale.value))
+    toast.success(t('users.created'))
   } else {
     users.value[index] = saved
-    toast.success('Usuário atualizado')
+    toast.success(t('users.updated'))
   }
   if (currentUser.value?.id === saved.id) {
     const { createdAt: _, connections: __, ...user } = saved
@@ -116,7 +114,7 @@ async function confirmDelete() {
     await usersApi.remove(deleting.value.id)
     const id = deleting.value.id
     users.value = users.value.filter((user) => user.id !== id)
-    toast.success('Usuário excluído')
+    toast.success(t('users.deleted'))
     deleteOpen.value = false
   } catch (error) {
     toast.error(errorMessage(error))
@@ -132,23 +130,23 @@ onMounted(load)
   <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">Usuários</h1>
-        <p class="text-muted-foreground text-sm">Gerencie quem tem acesso ao PromoHook.</p>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ t('users.title') }}</h1>
+        <p class="text-muted-foreground text-sm">{{ t('users.description') }}</p>
       </div>
       <Button size="lg" class="w-full sm:w-auto" @click="openCreate">
         <PlusIcon />
-        Novo usuário
+        {{ t('users.new') }}
       </Button>
     </div>
 
     <div class="relative sm:max-w-xs">
       <SearchIcon class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-      <Input v-model="search" type="search" placeholder="Buscar por nome ou e-mail" class="pl-8" />
+      <Input v-model="search" type="search" :placeholder="t('users.search')" class="pl-8" />
     </div>
 
     <div v-if="loading" class="text-muted-foreground flex items-center justify-center gap-2 py-16 text-sm">
       <LoaderCircleIcon class="size-4 animate-spin" />
-      Carregando usuários…
+      {{ t('users.loading') }}
     </div>
 
     <Card v-else-if="loadError">
@@ -156,14 +154,14 @@ onMounted(load)
         <p class="text-destructive text-sm">{{ loadError }}</p>
         <Button variant="outline" @click="load">
           <RefreshCwIcon />
-          Tentar novamente
+          {{ t('common.retry') }}
         </Button>
       </CardContent>
     </Card>
 
     <template v-else>
       <p v-if="filtered.length === 0" class="text-muted-foreground py-16 text-center text-sm">
-        {{ search ? 'Nenhum usuário encontrado.' : 'Nenhum usuário cadastrado.' }}
+        {{ search ? t('users.emptySearch') : t('users.empty') }}
       </p>
 
       <template v-else>
@@ -171,12 +169,12 @@ onMounted(load)
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead class="pl-4">Nome</TableHead>
-                <TableHead>E-mail</TableHead>
-                <TableHead>Perfil</TableHead>
-                <TableHead>Conexões</TableHead>
-                <TableHead>Criado em</TableHead>
-                <TableHead class="pr-4 text-right">Ações</TableHead>
+                <TableHead class="pl-4">{{ t('common.name') }}</TableHead>
+                <TableHead>{{ t('common.email') }}</TableHead>
+                <TableHead>{{ t('users.role') }}</TableHead>
+                <TableHead>{{ t('users.connections') }}</TableHead>
+                <TableHead>{{ t('users.createdAt') }}</TableHead>
+                <TableHead class="pr-4 text-right">{{ t('users.actions') }}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -187,12 +185,12 @@ onMounted(load)
                       <AvatarFallback class="text-xs">{{ initials(user.name) }}</AvatarFallback>
                     </Avatar>
                     <span class="font-medium">{{ user.name }}</span>
-                    <Badge v-if="user.id === currentUser?.id" variant="outline">Você</Badge>
+                    <Badge v-if="user.id === currentUser?.id" variant="outline">{{ t('users.you') }}</Badge>
                   </div>
                 </TableCell>
                 <TableCell class="text-muted-foreground">{{ user.email }}</TableCell>
                 <TableCell>
-                  <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ roleLabel[user.role] }}</Badge>
+                  <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ user.role === 'admin' ? t('users.roleAdmin') : t('users.roleUser') }}</Badge>
                 </TableCell>
                 <TableCell>
                   <UserConnections :connections="user.connections" />
@@ -204,7 +202,7 @@ onMounted(load)
                       variant="ghost"
                       size="icon"
                       class="cursor-pointer hover:bg-primary/12!"
-                      :aria-label="`Editar ${user.name}`"
+                      :aria-label="t('users.edit', { name: user.name })"
                       @click="openEdit(user)"
                     >
                       <PencilIcon />
@@ -213,7 +211,7 @@ onMounted(load)
                       variant="ghost"
                       size="icon"
                       class="text-destructive cursor-pointer hover:bg-destructive/12! hover:text-destructive"
-                      :aria-label="`Excluir ${user.name}`"
+                      :aria-label="t('users.remove', { name: user.name })"
                       :disabled="user.id === currentUser?.id"
                       @click="askDelete(user)"
                     >
@@ -236,12 +234,12 @@ onMounted(load)
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
                     <span class="truncate font-medium">{{ user.name }}</span>
-                    <Badge v-if="user.id === currentUser?.id" variant="outline">Você</Badge>
+                    <Badge v-if="user.id === currentUser?.id" variant="outline">{{ t('users.you') }}</Badge>
                   </div>
                   <p class="text-muted-foreground truncate text-sm">{{ user.email }}</p>
                   <div class="mt-1.5 flex items-center gap-2">
-                    <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ roleLabel[user.role] }}</Badge>
-                    <span class="text-muted-foreground text-xs">desde {{ dateFormat.format(new Date(user.createdAt)) }}</span>
+                    <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ user.role === 'admin' ? t('users.roleAdmin') : t('users.roleUser') }}</Badge>
+                    <span class="text-muted-foreground text-xs">{{ t('users.since', { date: dateFormat.format(new Date(user.createdAt)) }) }}</span>
                   </div>
                   <UserConnections :connections="user.connections" class="mt-1.5" />
                 </div>
@@ -250,7 +248,7 @@ onMounted(load)
                     variant="ghost"
                     size="icon"
                     class="cursor-pointer hover:bg-primary/12!"
-                    :aria-label="`Editar ${user.name}`"
+                    :aria-label="t('users.edit', { name: user.name })"
                     @click="openEdit(user)"
                   >
                     <PencilIcon />
@@ -259,7 +257,7 @@ onMounted(load)
                     variant="ghost"
                     size="icon"
                     class="text-destructive cursor-pointer hover:bg-destructive/12! hover:text-destructive"
-                    :aria-label="`Excluir ${user.name}`"
+                    :aria-label="t('users.remove', { name: user.name })"
                     :disabled="user.id === currentUser?.id"
                     @click="askDelete(user)"
                   >
@@ -283,17 +281,21 @@ onMounted(load)
     <AlertDialog v-model:open="deleteOpen">
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Excluir usuário?</AlertDialogTitle>
+          <AlertDialogTitle>{{ t('users.deleteTitle') }}</AlertDialogTitle>
           <AlertDialogDescription>
-            <strong class="text-foreground">{{ deleting?.name }}</strong> ({{ deleting?.email }}) perderá o acesso. Esta
-            ação não pode ser desfeita.
+            <i18n-t keypath="users.deleteBody" scope="global">
+              <template #name>
+                <strong class="text-foreground">{{ deleting?.name }}</strong>
+              </template>
+              <template #email>{{ deleting?.email }}</template>
+            </i18n-t>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel :disabled="removing">Cancelar</AlertDialogCancel>
+          <AlertDialogCancel :disabled="removing">{{ t('common.cancel') }}</AlertDialogCancel>
           <Button variant="destructive" :disabled="removing" @click="confirmDelete">
             <LoaderCircleIcon v-if="removing" class="animate-spin" />
-            Excluir
+            {{ t('users.delete') }}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

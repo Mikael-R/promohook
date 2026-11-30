@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
+import { I18nContext, t } from '@nestjs/i18n';
+import { requestLocale } from '../i18n/locale.js';
 import { TelegramService, type TelegramConnection } from '../telegram/telegram.service.js';
 import type { CreateUser, UpdateUser } from './users.schemas.js';
 import { UsersRepository, type User, type UserDetails } from './users.repository.js';
@@ -24,6 +26,7 @@ export class UsersService {
     private readonly users: UsersRepository,
     private readonly passwordHasher: PasswordHasher,
     private readonly telegram: TelegramService,
+    private readonly i18n: I18nContext,
   ) {}
 
   async list() {
@@ -33,33 +36,36 @@ export class UsersService {
   async create({ password, ...data }: CreateUser): Promise<ManagedUser> {
     const passwordHash = await this.passwordHasher.hash(password);
     try {
-      return { ...(await this.users.create({ ...data, passwordHash })), connections: [] };
+      return {
+        ...(await this.users.create({ ...data, passwordHash, locale: requestLocale(this.i18n) })),
+        connections: [],
+      };
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException('Já existe um usuário com este e-mail');
+      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.emailTaken'));
       throw error;
     }
   }
 
   async update(actor: User, id: number, { password, ...data }: UpdateUser) {
     if (actor.id === id && data.role && data.role !== 'admin') {
-      throw new BadRequestException('Você não pode remover seu próprio acesso de administrador');
+      throw new BadRequestException(t('errors.users.cannotDemoteSelf'));
     }
     const changes = password ? { ...data, passwordHash: await this.passwordHasher.hash(password) } : data;
     let user: UserDetails | null;
     try {
       user = await this.users.update(id, changes);
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException('Já existe um usuário com este e-mail');
+      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.emailTaken'));
       throw error;
     }
-    if (!user) throw new NotFoundException('Usuário não encontrado');
+    if (!user) throw new NotFoundException(t('errors.users.notFound'));
     const [updated] = await this.withConnections([user]);
     return updated;
   }
 
   async delete(actor: User, id: number) {
-    if (actor.id === id) throw new BadRequestException('Você não pode excluir a si mesmo');
-    if (!(await this.users.delete(id))) throw new NotFoundException('Usuário não encontrado');
+    if (actor.id === id) throw new BadRequestException(t('errors.users.cannotDeleteSelf'));
+    if (!(await this.users.delete(id))) throw new NotFoundException(t('errors.users.notFound'));
   }
 
   private async withConnections(users: UserDetails[]): Promise<ManagedUser[]> {

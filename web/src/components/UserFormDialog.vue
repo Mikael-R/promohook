@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { LoaderCircleIcon } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,9 +15,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { User } from '@/composables/useAuth'
-import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
 import { usersApi, type ManagedUser } from '@/lib/users'
 
+const { t } = useI18n()
 const props = defineProps<{
   /** The user to edit; null creates a new one. */
   user: ManagedUser | null
@@ -52,7 +54,7 @@ async function onSubmit() {
     emit('saved', saved)
     open.value = false
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Não foi possível conectar ao servidor'
+    error.value = errorMessage(e)
   } finally {
     saving.value = false
   }
@@ -63,23 +65,23 @@ async function onSubmit() {
   <Dialog v-model:open="open">
     <DialogContent class="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>{{ isEdit ? 'Editar usuário' : 'Novo usuário' }}</DialogTitle>
+        <DialogTitle>{{ isEdit ? t('users.editTitle') : t('users.createTitle') }}</DialogTitle>
         <DialogDescription>
-          {{ isEdit ? 'Altere os dados e salve.' : 'Preencha os dados para criar o acesso.' }}
+          {{ isEdit ? t('users.editDescription') : t('users.createDescription') }}
         </DialogDescription>
       </DialogHeader>
 
       <form id="user-form" class="flex flex-col gap-4" @submit.prevent="onSubmit">
         <div class="grid gap-2">
-          <Label for="user-name">Nome</Label>
+          <Label for="user-name">{{ t('common.name') }}</Label>
           <Input id="user-name" v-model="form.name" autocomplete="off" required maxlength="100" />
         </div>
         <div class="grid gap-2">
-          <Label for="user-email">E-mail</Label>
+          <Label for="user-email">{{ t('common.email') }}</Label>
           <Input id="user-email" v-model="form.email" type="email" autocomplete="off" required />
         </div>
         <div class="grid gap-2">
-          <Label for="user-password">Senha</Label>
+          <Label for="user-password">{{ t('common.password') }}</Label>
           <Input
             id="user-password"
             v-model="form.password"
@@ -87,32 +89,32 @@ async function onSubmit() {
             autocomplete="new-password"
             minlength="8"
             :required="!isEdit"
-            :placeholder="isEdit ? 'Deixe em branco para manter a atual' : 'Mínimo de 8 caracteres'"
+            :placeholder="isEdit ? t('users.passwordKeep') : t('auth.passwordHint')"
           />
         </div>
         <div class="grid gap-2">
-          <Label for="user-role">Perfil</Label>
+          <Label for="user-role">{{ t('users.role') }}</Label>
           <Select v-model="form.role" :disabled="isSelf">
             <SelectTrigger id="user-role" class="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="user">Usuário</SelectItem>
-              <SelectItem value="admin">Administrador</SelectItem>
+              <SelectItem value="user">{{ t('users.roleUser') }}</SelectItem>
+              <SelectItem value="admin">{{ t('users.roleAdmin') }}</SelectItem>
             </SelectContent>
           </Select>
           <p v-if="isSelf" class="text-muted-foreground text-xs">
-            Você não pode alterar o seu próprio perfil.
+            {{ t('users.roleSelf') }}
           </p>
         </div>
         <p v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</p>
       </form>
 
       <DialogFooter>
-        <Button type="button" variant="outline" @click="open = false">Cancelar</Button>
+        <Button type="button" variant="outline" @click="open = false">{{ t('common.cancel') }}</Button>
         <Button type="submit" form="user-form" :disabled="saving">
           <LoaderCircleIcon v-if="saving" class="animate-spin" />
-          {{ isEdit ? 'Salvar' : 'Criar usuário' }}
+          {{ isEdit ? t('users.save') : t('users.create') }}
         </Button>
       </DialogFooter>
     </DialogContent>

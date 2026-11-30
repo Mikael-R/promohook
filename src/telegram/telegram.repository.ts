@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../db/database.module.js';
-import { telegramAccounts, telegramKeywords, telegramMonitoredChats } from '../db/schema.js';
+import { telegramAccounts, telegramKeywords, telegramMonitoredChats, users } from '../db/schema.js';
 
 export interface TelegramAccount {
   telegramUserId: string;
@@ -64,6 +64,12 @@ export class TelegramRepository {
   async listUserIds(): Promise<number[]> {
     const rows = await this.db.select({ userId: telegramAccounts.userId }).from(telegramAccounts);
     return rows.map(({ userId }) => userId);
+  }
+
+  /** The language stored for this user, used when an alert is sent outside a request. */
+  async findLocale(userId: number): Promise<'en' | 'pt'> {
+    const [row] = await this.db.select({ locale: users.locale }).from(users).where(eq(users.id, userId));
+    return row?.locale === 'en' ? 'en' : 'pt';
   }
 
   async findSession(userId: number): Promise<string | null> {

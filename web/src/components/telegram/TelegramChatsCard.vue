@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { LoaderCircleIcon, MegaphoneIcon, RefreshCwIcon, SearchIcon, UsersIcon } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
@@ -7,9 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
 import { telegramApi, type TelegramChat } from '@/lib/telegram'
 
+const { t, locale } = useI18n()
 const chats = ref<TelegramChat[]>([])
 const loading = ref(true)
 const refreshing = ref(false)
@@ -21,16 +23,13 @@ const saving = ref(new Set<string>())
 const monitoredCount = computed(() => chats.value.filter((chat) => chat.monitored).length)
 
 const visible = computed(() => {
-  const term = search.value.trim().toLocaleLowerCase('pt-BR')
+  const language = locale.value === 'pt' ? 'pt-BR' : 'en'
+  const term = search.value.trim().toLocaleLowerCase(language)
   return chats.value.filter(
     (chat) =>
-      (!onlyMonitored.value || chat.monitored) && (!term || chat.title.toLocaleLowerCase('pt-BR').includes(term)),
+      (!onlyMonitored.value || chat.monitored) && (!term || chat.title.toLocaleLowerCase(language).includes(term)),
   )
 })
-
-function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Não foi possível conectar ao servidor'
-}
 
 /** Picked chats first, the rest in Telegram's order (most recent activity). Only on load, so rows don't jump. */
 function sortForDisplay(list: TelegramChat[]) {
@@ -72,16 +71,16 @@ onMounted(() => load())
 <template>
   <Card>
     <CardHeader>
-      <CardTitle>Grupos e canais</CardTitle>
+      <CardTitle>{{ t('telegram.chatsTitle') }}</CardTitle>
       <CardDescription>
-        {{ monitoredCount === 1 ? '1 monitorado' : `${monitoredCount} monitorados` }}. Pode deixar todos silenciados no
-        Telegram: o aviso chega mesmo assim.
+        {{ monitoredCount === 1 ? t('telegram.monitoredOne') : t('telegram.monitoredMany', { count: monitoredCount }) }}.
+        {{ t('telegram.monitoredHint') }}
       </CardDescription>
       <CardAction>
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Recarregar conversas do Telegram"
+          :aria-label="t('telegram.refresh')"
           :disabled="loading || refreshing"
           @click="load(true)"
         >
@@ -95,9 +94,9 @@ onMounted(() => load())
           <SearchIcon
             class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
           />
-          <Input v-model="search" type="search" placeholder="Buscar grupo" class="pl-8" />
+          <Input v-model="search" type="search" :placeholder="t('telegram.searchChats')" class="pl-8" />
         </div>
-        <div class="bg-muted flex rounded-lg p-0.5" role="group" aria-label="Filtro">
+        <div class="bg-muted flex rounded-lg p-0.5" role="group" :aria-label="t('telegram.filter')">
           <Button
             size="sm"
             :variant="onlyMonitored ? 'ghost' : 'outline'"
@@ -105,7 +104,7 @@ onMounted(() => load())
             :aria-pressed="!onlyMonitored"
             @click="onlyMonitored = false"
           >
-            Todos
+            {{ t('telegram.all') }}
           </Button>
           <Button
             size="sm"
@@ -114,29 +113,25 @@ onMounted(() => load())
             :aria-pressed="onlyMonitored"
             @click="onlyMonitored = true"
           >
-            Monitorados
+            {{ t('telegram.monitored') }}
           </Button>
         </div>
       </div>
 
       <div v-if="loading" class="text-muted-foreground flex items-center justify-center gap-2 py-12 text-sm">
         <LoaderCircleIcon class="size-4 animate-spin" />
-        Buscando suas conversas no Telegram…
+        {{ t('telegram.loadingChats') }}
       </div>
       <div v-else-if="loadError" class="flex flex-col items-center gap-3 py-8 text-center">
         <p class="text-destructive text-sm">{{ loadError }}</p>
         <Button variant="outline" @click="load()">
           <RefreshCwIcon />
-          Tentar de novo
+          {{ t('common.retry') }}
         </Button>
       </div>
       <p v-else-if="visible.length === 0" class="text-muted-foreground py-12 text-center text-sm">
         {{
-          search
-            ? 'Nenhum grupo encontrado.'
-            : onlyMonitored
-              ? 'Nenhum grupo monitorado. Ative os grupos de promoção na aba Todos.'
-              : 'Você não participa de nenhum grupo ou canal.'
+          search ? t('telegram.noSearch') : onlyMonitored ? t('telegram.noMonitored') : t('telegram.noChats')
         }}
       </p>
       <ul v-else class="-mx-2 max-h-[32rem] divide-y overflow-y-auto">
@@ -152,15 +147,15 @@ onMounted(() => load())
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="truncate text-sm font-medium">{{ chat.title }}</span>
               <span class="flex flex-wrap gap-1">
-                <Badge v-if="chat.kind === 'channel'" variant="outline">Canal</Badge>
-                <Badge v-if="chat.archived" variant="outline">Arquivado</Badge>
-                <Badge v-if="!chat.available" variant="destructive">Você saiu deste grupo</Badge>
+                <Badge v-if="chat.kind === 'channel'" variant="outline">{{ t('telegram.channel') }}</Badge>
+                <Badge v-if="chat.archived" variant="outline">{{ t('telegram.archived') }}</Badge>
+                <Badge v-if="!chat.available" variant="destructive">{{ t('telegram.left') }}</Badge>
               </span>
             </span>
             <Switch
               :model-value="chat.monitored"
               :disabled="saving.has(chat.chatId)"
-              :aria-label="`Monitorar ${chat.title}`"
+              :aria-label="t('telegram.monitor', { title: chat.title })"
               @update:model-value="toggle(chat, $event)"
             />
           </label>

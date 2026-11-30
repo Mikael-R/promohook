@@ -1,0 +1,35 @@
+{
+  "auth": {
+    "invalidCredentials": "E-mail ou senha inválidos"
+  },
+  "users": {
+    "emailTaken": "Já existe um usuário com este e-mail",
+    "cannotDemoteSelf": "Você não pode remover seu próprio acesso de administrador",
+    "notFound": "Usuário não encontrado",
+    "cannotDeleteSelf": "Você não pode excluir a si mesmo"
+  },
+  "telegram": {
+    "alreadyConnected": "Sua conta do Telegram já está conectada. Desconecte antes de trocar",
+    "botRejected": "O bot do Telegram recusou a mensagem: {message}",
+    "chatNotFound": "Grupo não encontrado entre as suas conversas do Telegram",
+    "keywordTaken": "Esta palavra já está na lista",
+    "keywordNotFound": "Palavra não encontrada",
+    "notConfigured": "O Telegram não está configurado no servidor (TELEGRAM_API_ID, TELEGRAM_API_HASH e TELEGRAM_BOT_TOKEN)",
+    "unavailable": "Não foi possível conectar ao Telegram agora. Tente de novo em instantes",
+    "connectFirst": "Conecte sua conta do Telegram primeiro",
+    "phoneInvalid": "Número de telefone inválido. Use o formato internacional, ex.: +55 11 91234-5678",
+    "phoneBanned": "Este número está banido do Telegram",
+    "phoneFlood": "Muitas tentativas com este número. Tente mais tarde",
+    "codeInvalid": "Código inválido",
+    "codeEmpty": "Informe o código",
+    "passwordInvalid": "Senha incorreta",
+    "apiInvalid": "TELEGRAM_API_ID ou TELEGRAM_API_HASH inválidos",
+    "floodWait": {
+      "one": "O Telegram bloqueou novas tentativas por {count} minuto. Tente de novo depois",
+      "other": "O Telegram bloqueou novas tentativas por {count} minutos. Tente de novo depois"
+    },
+    "noAccount": "Este número não tem conta no Telegram",
+    "codeExpired": "O código expirou. Peça um novo",
+    "loginExpired": "Nenhum login em andamento. Informe o telefone de novo"
+  }
+}

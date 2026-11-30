@@ -1,0 +1,5 @@
+{
+  "test": "✅ <b>PromoHook</b>\nAll set! This is how alerts for your words will arrive.",
+  "alertHeading": "🔔 <b>{words}</b> in <b>{chat}</b>",
+  "alertOpen": "Open the message in the group"
+}
