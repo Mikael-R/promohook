@@ -1,6 +1,9 @@
 {
   "auth": {
-    "invalidCredentials": "E-mail ou senha inválidos"
+    "invalidCredentials": "E-mail ou senha inválidos",
+    "sessionEnded": "Este acesso foi encerrado. Entre de novo",
+    "currentPasswordInvalid": "A senha atual está incorreta",
+    "passwordUnchanged": "A nova senha precisa ser diferente da atual"
   },
   "users": {
     "emailTaken": "Já existe um usuário com este e-mail",

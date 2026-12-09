@@ -1,9 +1,11 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
 import { I18nContext, t } from '@nestjs/i18n';
 import { requestLocale } from '../i18n/locale.js';
 import type { Register } from '../users/users.schemas.js';
 import { UsersRepository, type User } from '../users/users.repository.js';
+import type { ChangePassword } from './auth.schemas.js';
+import { SessionsService } from './sessions.service.js';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -17,6 +19,7 @@ export class CredentialsService {
   constructor(
     private readonly users: UsersRepository,
     private readonly passwordHasher: PasswordHasher,
+    private readonly sessions: SessionsService,
     private readonly i18n: I18nContext,
   ) {}
 
@@ -51,5 +54,18 @@ export class CredentialsService {
 
   setLocale(userId: number, locale: 'en' | 'pt') {
     return this.users.updateLocale(userId, locale);
+  }
+
+  /**
+   * Replaces the password after the current one checks out.
+   * Other sign-ins end; `exceptSessionId` is the device that asked, and stays.
+   */
+  async changePassword(userId: number, { currentPassword, newPassword }: ChangePassword, exceptSessionId: string | null) {
+    const hash = await this.users.findPasswordHash(userId);
+    const valid = await this.passwordHasher.verify(currentPassword, hash ?? undefined);
+    if (!valid || !hash) throw new BadRequestException(t('errors.auth.currentPasswordInvalid'));
+    if (currentPassword === newPassword) throw new BadRequestException(t('errors.auth.passwordUnchanged'));
+    await this.users.updatePasswordHash(userId, await this.passwordHasher.hash(newPassword));
+    await this.sessions.revokeAll(userId, exceptSessionId);
   }
 }

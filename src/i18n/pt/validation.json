@@ -4,6 +4,7 @@
   "emailInvalid": "E-mail inválido",
   "passwordTooShort": "A senha precisa ter pelo menos 8 caracteres",
   "passwordRequired": "Informe a senha",
+  "passwordMismatch": "As senhas não coincidem",
   "updateEmpty": "Informe ao menos um campo para atualizar",
   "phoneInvalid": "Informe o telefone com DDI e DDD, ex.: +55 11 91234-5678",
   "codeDigits": "O código tem só números",

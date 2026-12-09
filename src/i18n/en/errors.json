@@ -1,6 +1,9 @@
 {
   "auth": {
-    "invalidCredentials": "Invalid email or password"
+    "invalidCredentials": "Invalid email or password",
+    "sessionEnded": "This sign-in has ended. Log in again",
+    "currentPasswordInvalid": "The current password is incorrect",
+    "passwordUnchanged": "The new password must be different from the current one"
   },
   "users": {
     "emailTaken": "A user with this email already exists",

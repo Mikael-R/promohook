@@ -40,6 +40,18 @@ const router = createRouter({
           component: () => import('@/views/UsersView.vue'),
           meta: { titleKey: 'users.title', requiresAdmin: true },
         },
+        {
+          path: 'sessoes',
+          name: 'sessions',
+          component: () => import('@/views/SessionsView.vue'),
+          meta: { titleKey: 'account.sessionsTitle' },
+        },
+        {
+          path: 'senha',
+          name: 'password',
+          component: () => import('@/views/PasswordView.vue'),
+          meta: { titleKey: 'account.passwordTitle' },
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

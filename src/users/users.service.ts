@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { PasswordHasher } from '@nestjs/authentication';
+import { AuthenticationContext, PasswordHasher } from '@nestjs/authentication';
 import { I18nContext, t } from '@nestjs/i18n';
+import { sessionId } from '../auth/session-id.js';
+import { SessionsService } from '../auth/sessions.service.js';
 import { requestLocale } from '../i18n/locale.js';
 import { TelegramService, type TelegramConnection } from '../telegram/telegram.service.js';
 import type { CreateUser, UpdateUser } from './users.schemas.js';
@@ -25,6 +27,8 @@ export class UsersService {
   constructor(
     private readonly users: UsersRepository,
     private readonly passwordHasher: PasswordHasher,
+    private readonly sessions: SessionsService,
+    private readonly context: AuthenticationContext,
     private readonly telegram: TelegramService,
     private readonly i18n: I18nContext,
   ) {}
@@ -59,6 +63,10 @@ export class UsersService {
       throw error;
     }
     if (!user) throw new NotFoundException(t('errors.users.notFound'));
+    if (password) {
+      const except = actor.id === id ? sessionId(this.context.session) : null;
+      await this.sessions.revokeAll(id, except);
+    }
     const [updated] = await this.withConnections([user]);
     return updated;
   }

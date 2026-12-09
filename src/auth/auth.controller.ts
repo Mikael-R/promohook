@@ -1,11 +1,15 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, UnauthorizedException } from '@nestjs/common';
-import { CurrentUser, Public, TokenService } from '@nestjs/authentication';
+import { Body, Controller, Get, HttpCode, Patch, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { CurrentSession, CurrentUser, Public, TokenService, type JwtClaims } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { i18nIssueMessage, t } from '@nestjs/i18n';
+import type { Request } from 'express';
 import { z } from 'zod';
 import type { User } from '../users/users.repository.js';
 import { localeSchema, registerSchema, type LocaleInput, type Register } from '../users/users.schemas.js';
+import { changePasswordSchema, type ChangePassword } from './auth.schemas.js';
 import { CredentialsService } from './credentials.service.js';
+import { sessionId } from './session-id.js';
+import { SessionsService, type ClientMeta } from './sessions.service.js';
 
 const signInSchema = z.object({
   email: z.email(i18nIssueMessage('validation.emailInvalid')).trim(),
@@ -13,29 +17,35 @@ const signInSchema = z.object({
 });
 type SignIn = z.infer<typeof signInSchema>;
 
+function clientOf(request: Request): ClientMeta {
+  const header = request.headers['user-agent'];
+  const userAgent = typeof header === 'string' ? header.trim().slice(0, 512) : '';
+  const ip = (request.ip || request.socket?.remoteAddress || '').replace(/^::ffff:/, '').slice(0, 64);
+  return { userAgent: userAgent || null, ip: ip || null };
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly credentials: CredentialsService,
     private readonly tokens: TokenService,
+    private readonly sessions: SessionsService,
   ) {}
 
   @Public()
   @Post('register')
-  async register(@Body({ schema: registerSchema }) body: Register) {
+  async register(@Body({ schema: registerSchema }) body: Register, @Req() request: Request) {
     const user = await this.credentials.register(body);
-    const { accessToken, expiresIn } = await this.tokens.issue(String(user.id), { method: 'password' });
-    return { accessToken, expiresIn, user };
+    return this.issue(user, request);
   }
 
   @Public()
   @Post('login')
   @HttpCode(200)
-  async login(@Body({ schema: signInSchema }) body: SignIn) {
+  async login(@Body({ schema: signInSchema }) body: SignIn, @Req() request: Request) {
     const user = await this.credentials.verify(body.email, body.password);
     if (!user) throw new UnauthorizedException(t('errors.auth.invalidCredentials'));
-    const { accessToken, expiresIn } = await this.tokens.issue(String(user.id), { method: 'password' });
-    return { accessToken, expiresIn, user };
+    return this.issue(user, request);
   }
 
   @Get('me')
@@ -50,5 +60,49 @@ export class AuthController {
   @Can.Anyone()
   async setLocale(@CurrentUser() user: User, @Body({ schema: localeSchema }) body: LocaleInput) {
     await this.credentials.setLocale(user.id, body.locale);
+  }
+
+  /** Active sign-ins, and the recent login history. */
+  @Get('sessions')
+  @Can.Anyone()
+  listSessions(@CurrentUser() user: User, @CurrentSession() session: JwtClaims) {
+    return this.sessions.list(user.id, sessionId(session));
+  }
+
+  /** Ends every sign-in, including this one. */
+  @Post('sessions/revoke-all')
+  @HttpCode(204)
+  @Can.Anyone()
+  async revokeAll(@CurrentUser() user: User) {
+    await this.sessions.revokeAll(user.id);
+  }
+
+  /** Ends the sign-in of this token. */
+  @Post('logout')
+  @HttpCode(204)
+  @Can.Anyone()
+  async logout(@CurrentUser() user: User, @CurrentSession() session: JwtClaims) {
+    const id = sessionId(session);
+    if (id) await this.sessions.revoke(id, user.id);
+  }
+
+  @Post('password')
+  @HttpCode(204)
+  @Can.Anyone()
+  async changePassword(
+    @CurrentUser() user: User,
+    @CurrentSession() session: JwtClaims,
+    @Body({ schema: changePasswordSchema }) body: ChangePassword,
+  ) {
+    await this.credentials.changePassword(user.id, body, sessionId(session));
+  }
+
+  private async issue(user: User, request: Request) {
+    const id = await this.sessions.open(user.id, clientOf(request));
+    const { accessToken, expiresIn } = await this.tokens.issue(String(user.id), {
+      method: 'password',
+      claims: { sid: id },
+    });
+    return { accessToken, expiresIn, user };
   }
 }

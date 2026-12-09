@@ -58,10 +58,22 @@ export function useAuth() {
     }
   }
 
-  function logout() {
+  function clearSession() {
     tokenStorage.clear()
     user.value = null
   }
 
-  return { user, isAuthenticated, register, login, restore, logout }
+  /** Ends this sign-in on the server, then drops the token. A failed request still signs out locally. */
+  async function logout() {
+    if (tokenStorage.get()) {
+      try {
+        await api<void>('/auth/logout', { method: 'POST' })
+      } catch {
+        // The browser still forgets the token, so the next request is anonymous.
+      }
+    }
+    clearSession()
+  }
+
+  return { user, isAuthenticated, register, login, restore, logout, clearSession }
 }

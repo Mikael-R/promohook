@@ -4,6 +4,7 @@
   "emailInvalid": "Invalid email",
   "passwordTooShort": "The password must be at least 8 characters",
   "passwordRequired": "Enter the password",
+  "passwordMismatch": "The passwords do not match",
   "updateEmpty": "Enter at least one field to update",
   "phoneInvalid": "Enter the phone number with country and area code, e.g. +55 11 91234-5678",
   "codeDigits": "The code is digits only",
