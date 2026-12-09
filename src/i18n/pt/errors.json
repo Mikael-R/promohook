@@ -3,7 +3,12 @@
     "invalidCredentials": "E-mail ou senha inválidos",
     "sessionEnded": "Este acesso foi encerrado. Entre de novo",
     "currentPasswordInvalid": "A senha atual está incorreta",
-    "passwordUnchanged": "A nova senha precisa ser diferente da atual"
+    "passwordUnchanged": "A nova senha precisa ser diferente da atual",
+    "telegramUnavailable": "Entrar com o Telegram não está disponível",
+    "telegramInvalid": "Não foi possível confirmar o login do Telegram",
+    "telegramExpired": "O login do Telegram expirou. Tente de novo",
+    "telegramUnknown": "Nenhuma conta usa este Telegram. Cadastre-se primeiro",
+    "telegramTaken": "Este Telegram já tem uma conta. Entre com ele"
   },
   "users": {
     "emailTaken": "Já existe um usuário com este e-mail",

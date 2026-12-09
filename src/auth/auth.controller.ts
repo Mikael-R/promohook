@@ -6,7 +6,7 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import type { User } from '../users/users.repository.js';
 import { localeSchema, registerSchema, type LocaleInput, type Register } from '../users/users.schemas.js';
-import { changePasswordSchema, type ChangePassword } from './auth.schemas.js';
+import { changePasswordSchema, telegramAuthSchema, type ChangePassword, type TelegramAuth } from './auth.schemas.js';
 import { CredentialsService } from './credentials.service.js';
 import { sessionId } from './session-id.js';
 import { SessionsService, type ClientMeta } from './sessions.service.js';
@@ -46,6 +46,29 @@ export class AuthController {
     const user = await this.credentials.verify(body.email, body.password);
     if (!user) throw new UnauthorizedException(t('errors.auth.invalidCredentials'));
     return this.issue(user, request);
+  }
+
+  /** Whether the Telegram login button can be shown, and the bot id the widget needs. */
+  @Public()
+  @Get('telegram')
+  telegram() {
+    const botId = this.credentials.telegramBotId();
+    return { enabled: botId !== null, botId };
+  }
+
+  @Public()
+  @Post('telegram/login')
+  @HttpCode(200)
+  async loginWithTelegram(@Body({ schema: telegramAuthSchema }) body: TelegramAuth, @Req() request: Request) {
+    const user = await this.credentials.authenticateTelegram(body, 'login');
+    return this.issue(user, request, 'telegram');
+  }
+
+  @Public()
+  @Post('telegram/register')
+  async registerWithTelegram(@Body({ schema: telegramAuthSchema }) body: TelegramAuth, @Req() request: Request) {
+    const user = await this.credentials.authenticateTelegram(body, 'register');
+    return this.issue(user, request, 'telegram');
   }
 
   @Get('me')
@@ -97,10 +120,10 @@ export class AuthController {
     await this.credentials.changePassword(user.id, body, sessionId(session));
   }
 
-  private async issue(user: User, request: Request) {
+  private async issue(user: User, request: Request, method: 'password' | 'telegram' = 'password') {
     const id = await this.sessions.open(user.id, clientOf(request));
     const { accessToken, expiresIn } = await this.tokens.issue(String(user.id), {
-      method: 'password',
+      method,
       claims: { sid: id },
     });
     return { accessToken, expiresIn, user };

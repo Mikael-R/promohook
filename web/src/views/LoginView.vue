@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import TelegramAuthButton from '@/components/TelegramAuthButton.vue'
 import { useAuth } from '@/composables/useAuth'
 import { errorMessage } from '@/lib/errors'
 import { LoaderCircleIcon, WebhookIcon } from '@lucide/vue'
@@ -58,6 +59,7 @@ async function onSubmit() {
         </CardHeader>
         <CardContent>
           <form class="flex flex-col gap-4" @submit.prevent="onSubmit">
+            <TelegramAuthButton intent="login" />
             <div class="grid gap-2">
               <Label for="email">{{ t('common.email') }}</Label>
               <Input

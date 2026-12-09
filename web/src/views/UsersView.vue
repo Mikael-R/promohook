@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/table'
 import { useAuth } from '@/composables/useAuth'
 import { errorMessage } from '@/lib/errors'
+import { accountLabel } from '@/lib/account'
 import { usersApi, type ManagedUser } from '@/lib/users'
 import { initials } from '@/lib/utils'
 
@@ -61,7 +62,7 @@ const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
   if (!term) return users.value
   return users.value.filter(
-    (user) => user.name.toLowerCase().includes(term) || user.email.toLowerCase().includes(term),
+    (user) => user.name.toLowerCase().includes(term) || accountLabel(user).toLowerCase().includes(term),
   )
 })
 
@@ -188,7 +189,7 @@ onMounted(load)
                     <Badge v-if="user.id === currentUser?.id" variant="outline">{{ t('users.you') }}</Badge>
                   </div>
                 </TableCell>
-                <TableCell class="text-muted-foreground">{{ user.email }}</TableCell>
+                <TableCell class="text-muted-foreground">{{ accountLabel(user) }}</TableCell>
                 <TableCell>
                   <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ user.role === 'admin' ? t('users.roleAdmin') : t('users.roleUser') }}</Badge>
                 </TableCell>
@@ -236,7 +237,7 @@ onMounted(load)
                     <span class="truncate font-medium">{{ user.name }}</span>
                     <Badge v-if="user.id === currentUser?.id" variant="outline">{{ t('users.you') }}</Badge>
                   </div>
-                  <p class="text-muted-foreground truncate text-sm">{{ user.email }}</p>
+                  <p class="text-muted-foreground truncate text-sm">{{ accountLabel(user) }}</p>
                   <div class="mt-1.5 flex items-center gap-2">
                     <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ user.role === 'admin' ? t('users.roleAdmin') : t('users.roleUser') }}</Badge>
                     <span class="text-muted-foreground text-xs">{{ t('users.since', { date: dateFormat.format(new Date(user.createdAt)) }) }}</span>
@@ -287,7 +288,7 @@ onMounted(load)
               <template #name>
                 <strong class="text-foreground">{{ deleting?.name }}</strong>
               </template>
-              <template #email>{{ deleting?.email }}</template>
+              <template #email>{{ deleting ? accountLabel(deleting) : '' }}</template>
             </i18n-t>
           </AlertDialogDescription>
         </AlertDialogHeader>

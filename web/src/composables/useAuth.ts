@@ -5,8 +5,20 @@ import { api, ApiError, tokenStorage } from '@/lib/api'
 export interface User {
   id: number
   name: string
-  email: string
+  email: string | null
   role: 'admin' | 'user'
+  telegramUsername: string | null
+  hasPassword: boolean
+}
+
+export interface TelegramAuthPayload {
+  id: number
+  first_name: string
+  last_name?: string
+  username?: string
+  photo_url?: string
+  auth_date: number
+  hash: string
 }
 
 interface LoginResponse {
@@ -38,6 +50,22 @@ export function useAuth() {
     const result = await api<LoginResponse>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    })
+    applySession(result)
+  }
+
+  async function loginWithTelegram(payload: TelegramAuthPayload) {
+    const result = await api<LoginResponse>('/auth/telegram/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    applySession(result)
+  }
+
+  async function registerWithTelegram(payload: TelegramAuthPayload) {
+    const result = await api<LoginResponse>('/auth/telegram/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     })
     applySession(result)
   }
@@ -75,5 +103,15 @@ export function useAuth() {
     clearSession()
   }
 
-  return { user, isAuthenticated, register, login, restore, logout, clearSession }
+  return {
+    user,
+    isAuthenticated,
+    register,
+    login,
+    loginWithTelegram,
+    registerWithTelegram,
+    restore,
+    logout,
+    clearSession,
+  }
 }

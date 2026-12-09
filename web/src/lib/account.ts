@@ -1,3 +1,4 @@
+import type { User } from '@/composables/useAuth'
 import { api } from '@/lib/api'
 
 export interface LoginRecord {
@@ -52,4 +53,11 @@ export function deviceLabel(userAgent: string | null): string | null {
             : null
   const label = [browser, os].filter(Boolean).join(' · ')
   return label || null
+}
+
+/** Email, or @username, for an account that signed up with Telegram. */
+export function accountLabel(user: Pick<User, 'name' | 'email' | 'telegramUsername'>) {
+  if (user.email) return user.email
+  if (user.telegramUsername) return `@${user.telegramUsername}`
+  return user.name
 }

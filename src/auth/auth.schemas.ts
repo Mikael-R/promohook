@@ -13,3 +13,16 @@ export const changePasswordSchema = z
   });
 
 export type ChangePassword = z.infer<typeof changePasswordSchema>;
+
+/** Fields the Telegram login widget signs. `hash` is excluded from the check string. */
+export const telegramAuthSchema = z.object({
+  id: z.number().int().positive(),
+  first_name: z.string().max(256),
+  last_name: z.string().max(256).optional(),
+  username: z.string().max(64).optional(),
+  photo_url: z.string().max(512).optional(),
+  auth_date: z.number().int().positive(),
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export type TelegramAuth = z.infer<typeof telegramAuthSchema>;

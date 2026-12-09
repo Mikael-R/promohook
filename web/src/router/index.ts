@@ -66,6 +66,7 @@ router.beforeEach(async (to) => {
   }
   if (to.meta.guestOnly && signedIn) return { name: 'home' }
   if (to.meta.requiresAdmin && user.value?.role !== 'admin') return { name: 'home' }
+  if (to.name === 'password' && user.value && !user.value.hasPassword) return { name: 'home' }
 })
 
 export function applyDocumentTitle(to: RouteLocationNormalized) {

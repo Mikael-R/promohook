@@ -3,6 +3,7 @@ import { ChevronRightIcon, KeyRoundIcon, MonitorSmartphoneIcon, SendIcon, UsersI
 import { useI18n } from 'vue-i18n'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/composables/useAuth'
+import { accountLabel } from '@/lib/account'
 
 const { t } = useI18n()
 const { user } = useAuth()
@@ -13,7 +14,7 @@ const { user } = useAuth()
     <Card>
       <CardHeader>
         <CardTitle class="text-xl sm:text-2xl">{{ t('home.hello', { name: user?.name }) }}</CardTitle>
-        <CardDescription class="break-all">{{ t('home.signedInAs', { email: user?.email }) }}</CardDescription>
+        <CardDescription class="break-all">{{ t('home.signedInAs', { account: user ? accountLabel(user) : '' }) }}</CardDescription>
       </CardHeader>
     </Card>
 
@@ -52,7 +53,7 @@ const { user } = useAuth()
         </Card>
       </RouterLink>
 
-      <RouterLink :to="{ name: 'password' }" class="group">
+      <RouterLink v-if="user?.hasPassword" :to="{ name: 'password' }" class="group">
         <Card class="group-hover:ring-primary/30 h-full transition-shadow">
           <CardHeader>
             <div class="flex items-center gap-3">

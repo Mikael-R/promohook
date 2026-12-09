@@ -24,6 +24,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { useAuth } from '@/composables/useAuth'
+import { accountLabel } from '@/lib/account'
 import { initials } from '@/lib/utils'
 
 const route = useRoute()
@@ -131,14 +132,14 @@ async function onLogout() {
           <DropdownMenuContent align="end" class="w-56">
             <DropdownMenuLabel class="flex flex-col gap-0.5">
               <span class="text-foreground truncate font-medium">{{ user?.name }}</span>
-              <span class="text-muted-foreground truncate text-xs font-normal">{{ user?.email }}</span>
+              <span class="text-muted-foreground truncate text-xs font-normal">{{ user ? accountLabel(user) : '' }}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem @select="go('sessions')">
               <MonitorSmartphoneIcon />
               {{ t('nav.sessions') }}
             </DropdownMenuItem>
-            <DropdownMenuItem @select="go('password')">
+            <DropdownMenuItem v-if="user?.hasPassword" @select="go('password')">
               <KeyRoundIcon />
               {{ t('nav.password') }}
             </DropdownMenuItem>

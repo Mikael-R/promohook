@@ -3,7 +3,12 @@
     "invalidCredentials": "Invalid email or password",
     "sessionEnded": "This sign-in has ended. Log in again",
     "currentPasswordInvalid": "The current password is incorrect",
-    "passwordUnchanged": "The new password must be different from the current one"
+    "passwordUnchanged": "The new password must be different from the current one",
+    "telegramUnavailable": "Sign-in with Telegram is not available",
+    "telegramInvalid": "Could not confirm the Telegram sign-in",
+    "telegramExpired": "The Telegram sign-in expired. Try again",
+    "telegramUnknown": "No account uses this Telegram. Sign up first",
+    "telegramTaken": "This Telegram already has an account. Log in with it"
   },
   "users": {
     "emailTaken": "A user with this email already exists",

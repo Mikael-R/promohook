@@ -7,16 +7,31 @@ import { users } from '../db/schema.js';
 export interface User {
   id: number;
   name: string;
-  email: string;
+  email: string | null;
   role: 'admin' | 'user';
+  telegramUsername: string | null;
+  /** False for an account that signed up with Telegram and never set a password. */
+  hasPassword: boolean;
 }
 
 export interface UserDetails extends User {
   createdAt: Date;
 }
 
-const publicColumns = { id: users.id, name: users.name, email: users.email, role: users.role };
+const publicColumns = {
+  id: users.id,
+  name: users.name,
+  email: users.email,
+  role: users.role,
+  telegramUsername: users.telegramUsername,
+  passwordHash: users.passwordHash,
+};
 const detailColumns = { ...publicColumns, createdAt: users.createdAt };
+
+function present<T extends { passwordHash: string | null }>(row: T): Omit<T, 'passwordHash'> & { hasPassword: boolean } {
+  const { passwordHash, ...user } = row;
+  return { ...user, hasPassword: passwordHash !== null };
+}
 
 @Injectable()
 export class UsersRepository {
@@ -24,26 +39,41 @@ export class UsersRepository {
 
   async findById(id: number): Promise<User | null> {
     const [user] = await this.db.select(publicColumns).from(users).where(eq(users.id, id));
-    return user ?? null;
+    return user ? present(user) : null;
   }
 
-  list(): Promise<UserDetails[]> {
-    return this.db.select(detailColumns).from(users).orderBy(asc(users.name), asc(users.id));
+  async list(): Promise<UserDetails[]> {
+    const rows = await this.db.select(detailColumns).from(users).orderBy(asc(users.name), asc(users.id));
+    return rows.map(present);
+  }
+
+  async findByTelegramId(telegramUserId: string): Promise<User | null> {
+    const [user] = await this.db.select(publicColumns).from(users).where(eq(users.telegramUserId, telegramUserId));
+    return user ? present(user) : null;
+  }
+
+  async setTelegramUsername(id: number, telegramUsername: string) {
+    await this.db.update(users).set({ telegramUsername }).where(eq(users.id, id));
   }
 
   async create(
-    data: Omit<UserDetails, 'id' | 'createdAt'> & { passwordHash: string; locale?: 'en' | 'pt' },
+    data: Omit<UserDetails, 'id' | 'createdAt' | 'telegramUsername' | 'hasPassword'> & {
+      passwordHash: string | null;
+      locale?: 'en' | 'pt';
+      telegramUserId?: string | null;
+      telegramUsername?: string | null;
+    },
   ): Promise<UserDetails> {
     const [user] = await this.db.insert(users).values(data).returning(detailColumns);
-    return user;
+    return present(user);
   }
 
   async update(
     id: number,
-    data: Partial<Omit<UserDetails, 'id' | 'createdAt'> & { passwordHash: string }>,
+    data: Partial<Omit<UserDetails, 'id' | 'createdAt' | 'hasPassword'> & { passwordHash: string }>,
   ): Promise<UserDetails | null> {
     const [user] = await this.db.update(users).set(data).where(eq(users.id, id)).returning(detailColumns);
-    return user ?? null;
+    return user ? present(user) : null;
   }
 
   async delete(id: number): Promise<boolean> {
@@ -51,14 +81,13 @@ export class UsersRepository {
     return deleted.length > 0;
   }
 
-  async findCredentials(email: string): Promise<{ user: User; passwordHash: string } | null> {
+  async findCredentials(email: string): Promise<{ user: User; passwordHash: string | null } | null> {
     const [row] = await this.db
       .select({ ...publicColumns, passwordHash: users.passwordHash })
       .from(users)
       .where(eq(users.email, email.toLowerCase()));
     if (!row) return null;
-    const { passwordHash, ...user } = row;
-    return { user, passwordHash };
+    return { user: present(row), passwordHash: row.passwordHash };
   }
 
   async findPasswordHash(id: number): Promise<string | null> {
@@ -84,6 +113,6 @@ export class UsersRepository {
         set: { name: data.name, passwordHash: data.passwordHash, role: data.role },
       })
       .returning(publicColumns);
-    return user;
+    return present(user);
   }
 }
