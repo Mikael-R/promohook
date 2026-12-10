@@ -28,7 +28,7 @@ Abra http://localhost:5173. As migrations rodam sozinhas quando a API sobe. Depo
 
 ## Contas
 
-Qualquer pessoa cria uma conta em `/cadastro`. A senha precisa ter pelo menos 8 caracteres, e a conta nova é sempre de usuário comum. `npm run seed` cria ou atualiza o admin a partir de `ADMIN_NAME`, `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Administradores gerenciam os usuários na página **Usuários**.
+Qualquer pessoa cria uma conta em `/cadastro` com um usuário e uma senha de pelo menos 8 caracteres. A conta nova é sempre de usuário comum. `npm run seed` cria ou atualiza o admin a partir de `ADMIN_NAME`, `ADMIN_USERNAME` e `ADMIN_PASSWORD`. Administradores gerenciam os usuários na página **Usuários**. Entrar com o Telegram cria a conta a partir do perfil do Telegram e não pede usuário nem telefone. O telefone fica salvo quando o cliente do Telegram conecta.
 
 ## Alertas do Telegram
 
@@ -46,4 +46,4 @@ Quando uma mensagem num desses chats casa, o PromoHook manda na hora um alerta p
 - Build pack **Dockerfile** (alvo final `production`), porta **3000**. A imagem serve a API em `/api` e o front no mesmo domínio.
 - Health checks, públicos e fora de `/api`: `GET /health` diz se o processo responde, sem tocar no banco; `GET /ready` checa o PostgreSQL e responde 503 se ele cair ou durante o desligamento. O `HEALTHCHECK` do Dockerfile usa `/ready`; no Coolify, aponte o health check para `/ready` na porta 3000.
 - O banco roda separado. No Coolify, configure `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL` (o padrão é false), `JWT_SECRET`, `JWT_TTL`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` e `TELEGRAM_BOT_TOKEN`. Opcionais: `OBSERVE_APP_KEY` e `OBSERVE_APP_SECRET` enviam traces, erros, logs e métricas para o [NestJS Observe](https://observe.nestjs.com) (`npx @nestjs/observe link`).
-- Para criar o admin, defina `ADMIN_NAME`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` e rode no terminal do container: `node dist/seed.js`. A imagem de produção não traz o Nest CLI, então `npm run seed` não funciona lá.
+- Para criar o admin, defina `ADMIN_NAME`, `ADMIN_USERNAME` e `ADMIN_PASSWORD` e rode no terminal do container: `node dist/seed.js`. A imagem de produção não traz o Nest CLI, então `npm run seed` não funciona lá.

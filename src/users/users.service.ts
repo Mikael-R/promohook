@@ -45,7 +45,7 @@ export class UsersService {
         connections: [],
       };
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.emailTaken'));
+      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.usernameTaken'));
       throw error;
     }
   }
@@ -59,7 +59,7 @@ export class UsersService {
     try {
       user = await this.users.update(id, changes);
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.emailTaken'));
+      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.usernameTaken'));
       throw error;
     }
     if (!user) throw new NotFoundException(t('errors.users.notFound'));

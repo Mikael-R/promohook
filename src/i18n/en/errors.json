@@ -1,6 +1,6 @@
 {
   "auth": {
-    "invalidCredentials": "Invalid email or password",
+    "invalidCredentials": "Invalid username or password",
     "sessionEnded": "This sign-in has ended. Log in again",
     "currentPasswordInvalid": "The current password is incorrect",
     "passwordUnchanged": "The new password must be different from the current one",
@@ -11,7 +11,7 @@
     "telegramTaken": "This Telegram already has an account. Log in with it"
   },
   "users": {
-    "emailTaken": "A user with this email already exists",
+    "usernameTaken": "A user with this username already exists",
     "phoneTaken": "A user with this phone number already exists",
     "cannotDemoteSelf": "You can't remove your own administrator access",
     "notFound": "User not found",

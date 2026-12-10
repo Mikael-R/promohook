@@ -20,7 +20,7 @@ export interface ManagedUser extends User {
 
 export interface UserInput {
   name: string
-  email: string
+  username: string
   role: User['role']
   password?: string
 }

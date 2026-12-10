@@ -27,7 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: [user: ManagedUser] }>()
 const open = defineModel<boolean>('open', { required: true })
 
-const form = reactive({ name: '', email: '', password: '', role: 'user' as User['role'] })
+const form = reactive({ name: '', username: '', password: '', role: 'user' as User['role'] })
 const saving = ref(false)
 const error = ref<string | null>(null)
 
@@ -37,7 +37,7 @@ const isSelf = computed(() => props.user !== null && props.user.id === props.cur
 watch(open, (isOpen) => {
   if (!isOpen) return
   form.name = props.user?.name ?? ''
-  form.email = props.user?.email ?? ''
+  form.username = props.user?.username ?? ''
   form.password = ''
   form.role = props.user?.role ?? 'user'
   error.value = null
@@ -47,10 +47,11 @@ async function onSubmit() {
   error.value = null
   saving.value = true
   try {
-    const { password, ...data } = form
+    const { password, username, ...data } = form
+    const body = { ...data, ...(username.trim() ? { username: username.trim() } : {}) }
     const saved = props.user
-      ? await usersApi.update(props.user.id, password ? { ...data, password } : data)
-      : await usersApi.create({ ...data, password })
+      ? await usersApi.update(props.user.id, password ? { ...body, password } : body)
+      : await usersApi.create({ ...body, username: username.trim(), password })
     emit('saved', saved)
     open.value = false
   } catch (e) {
@@ -77,8 +78,18 @@ async function onSubmit() {
           <Input id="user-name" v-model="form.name" autocomplete="off" required maxlength="100" />
         </div>
         <div class="grid gap-2">
-          <Label for="user-email">{{ t('common.email') }}</Label>
-          <Input id="user-email" v-model="form.email" type="email" autocomplete="off" required />
+          <Label for="user-username">{{ t('common.username') }}</Label>
+          <Input
+            id="user-username"
+            v-model="form.username"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            minlength="3"
+            maxlength="32"
+            :required="!isEdit || !!props.user?.hasPassword"
+            :placeholder="t('auth.usernameHint')"
+          />
         </div>
         <div class="grid gap-2">
           <Label for="user-password">{{ t('common.password') }}</Label>

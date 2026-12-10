@@ -18,7 +18,7 @@ const route = useRoute()
 const { t } = useI18n()
 const { login } = useAuth()
 
-const email = ref('')
+const username = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -27,7 +27,7 @@ async function onSubmit() {
   error.value = null
   loading.value = true
   try {
-    await login(email.value, password.value)
+    await login(username.value, password.value)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(redirect.startsWith('/') ? redirect : '/')
   } catch (e) {
@@ -60,12 +60,13 @@ async function onSubmit() {
         <CardContent class="flex flex-col gap-4">
           <form class="flex flex-col gap-4" @submit.prevent="onSubmit">
             <div class="grid gap-2">
-              <Label for="email">{{ t('common.email') }}</Label>
+              <Label for="username">{{ t('common.username') }}</Label>
               <Input
-                id="email"
-                v-model="email"
-                type="email"
-                autocomplete="email"
+                id="username"
+                v-model="username"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
                 required
                 :aria-invalid="!!error"
               />

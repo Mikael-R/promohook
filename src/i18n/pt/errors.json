@@ -1,6 +1,6 @@
 {
   "auth": {
-    "invalidCredentials": "E-mail ou senha inválidos",
+    "invalidCredentials": "Usuário ou senha inválidos",
     "sessionEnded": "Este acesso foi encerrado. Entre de novo",
     "currentPasswordInvalid": "A senha atual está incorreta",
     "passwordUnchanged": "A nova senha precisa ser diferente da atual",
@@ -11,7 +11,7 @@
     "telegramTaken": "Este Telegram já tem uma conta. Entre com ele"
   },
   "users": {
-    "emailTaken": "Já existe um usuário com este e-mail",
+    "usernameTaken": "Já existe um usuário com este nome",
     "phoneTaken": "Já existe um usuário com este número",
     "cannotDemoteSelf": "Você não pode remover seu próprio acesso de administrador",
     "notFound": "Usuário não encontrado",

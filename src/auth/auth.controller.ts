@@ -5,14 +5,14 @@ import { i18nIssueMessage, t } from '@nestjs/i18n';
 import type { Request } from 'express';
 import { z } from 'zod';
 import type { User } from '../users/users.repository.js';
-import { localeSchema, registerSchema, type LocaleInput, type Register } from '../users/users.schemas.js';
-import { changePasswordSchema, telegramLoginSchema, type ChangePassword, type TelegramLogin } from './auth.schemas.js';
+import { localeSchema, registerSchema, usernameSchema, type LocaleInput, type Register } from '../users/users.schemas.js';
+import { changePasswordSchema, telegramWidgetSchema, type ChangePassword, type TelegramWidget } from './auth.schemas.js';
 import { CredentialsService } from './credentials.service.js';
 import { sessionId } from './session-id.js';
 import { SessionsService, type ClientMeta } from './sessions.service.js';
 
 const signInSchema = z.object({
-  email: z.email(i18nIssueMessage('validation.emailInvalid')).trim(),
+  username: usernameSchema,
   password: z.string().min(1, i18nIssueMessage('validation.passwordRequired')).max(1024),
 });
 type SignIn = z.infer<typeof signInSchema>;
@@ -43,7 +43,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(@Body({ schema: signInSchema }) body: SignIn, @Req() request: Request) {
-    const user = await this.credentials.verify(body.email, body.password);
+    const user = await this.credentials.verify(body.username, body.password);
     if (!user) throw new UnauthorizedException(t('errors.auth.invalidCredentials'));
     return this.issue(user, request);
   }
@@ -56,17 +56,12 @@ export class AuthController {
     return { enabled: botId !== null, botId };
   }
 
-  /**
-   * Signs in with the Telegram widget. Creates the account when that Telegram has none.
-   * Without an email, or without a phone while Telegram is not connected yet, answers
-   * `needs_profile` and creates nothing.
-   */
+  /** Signs in with the Telegram widget. Creates the account when that Telegram has none. */
   @Public()
   @Post('telegram')
   @HttpCode(200)
-  async signInWithTelegram(@Body({ schema: telegramLoginSchema }) body: TelegramLogin, @Req() request: Request) {
+  async signInWithTelegram(@Body({ schema: telegramWidgetSchema }) body: TelegramWidget, @Req() request: Request) {
     const result = await this.credentials.authenticateTelegram(body);
-    if (result.status === 'needs_profile') return result;
     return {
       status: 'ok' as const,
       telegramConnected: result.telegramConnected,

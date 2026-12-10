@@ -1,7 +1,9 @@
 {
   "nameRequired": "Enter a name",
   "nameTooLong": "The name can be at most 100 characters",
-  "emailInvalid": "Invalid email",
+  "usernameTooShort": "The username must be at least 3 characters",
+  "usernameTooLong": "The username can be at most 32 characters",
+  "usernameInvalid": "Use only letters, numbers and _",
   "passwordTooShort": "The password must be at least 8 characters",
   "passwordRequired": "Enter the password",
   "passwordMismatch": "The passwords do not match",

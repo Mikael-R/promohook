@@ -81,7 +81,7 @@ export class TelegramRepository {
   }
 
   /** The language stored for this user, used when an alert is sent outside a request. */
-  /** The Telegram user id stored at sign-in, or null for an email account. */
+  /** The Telegram user id stored at sign-in, or null for a password account. */
   async findUserTelegramId(userId: number): Promise<string | null> {
     const [row] = await this.db.select({ telegramUserId: users.telegramUserId }).from(users).where(eq(users.id, userId));
     return row?.telegramUserId ?? null;

@@ -28,7 +28,7 @@ const rows = computed(() => {
   if (!current) return []
   return [
     { label: t('common.name'), value: current.name },
-    { label: t('common.email'), value: current.email || t('account.notSet') },
+    { label: t('common.username'), value: current.username || t('account.notSet') },
     { label: t('users.phone'), value: phone.value || t('account.notSet') },
     {
       label: t('account.telegram'),

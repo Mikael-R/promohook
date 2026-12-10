@@ -55,9 +55,9 @@ export function deviceLabel(userAgent: string | null): string | null {
   return label || null
 }
 
-/** Email, or @username, for an account that signed up with Telegram. */
-export function accountLabel(user: Pick<User, 'name' | 'email' | 'telegramUsername'>) {
-  if (user.email) return user.email
+/** Login name, or @username, for an account that signed up with Telegram. */
+export function accountLabel(user: Pick<User, 'name' | 'username' | 'telegramUsername'>) {
+  if (user.username) return user.username
   if (user.telegramUsername) return `@${user.telegramUsername}`
   return user.name
 }

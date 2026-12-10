@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import PhoneInput from '@/components/PhoneInput.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth, type TelegramAuthPayload } from '@/composables/useAuth'
-import { ApiError, api } from '@/lib/api'
+import { api } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatPhone } from '@/lib/phone'
 import { telegramApi, type LoginStep } from '@/lib/telegram'
 import { LoaderCircleIcon, SendIcon } from '@lucide/vue'
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -24,11 +23,7 @@ const enabled = ref(false)
 const botId = ref<string | null>(null)
 const busy = ref(false)
 const error = ref<string | null>(null)
-const step = ref<'button' | 'profile' | 'code' | 'password'>('button')
-const missing = ref<Array<'email' | 'phone'>>([])
-const payload = ref<TelegramAuthPayload | null>(null)
-const email = ref('')
-const phone = ref('55')
+const step = ref<'button' | 'code' | 'password'>('button')
 const code = ref('')
 const password = ref('')
 const hint = ref<string | null>(null)
@@ -48,14 +43,6 @@ declare global {
     Telegram?: { Login?: TelegramLoginApi }
   }
 }
-
-const profileHint = computed(() => {
-  const asksEmail = missing.value.includes('email')
-  const asksPhone = missing.value.includes('phone')
-  if (asksEmail && asksPhone) return t('auth.telegramProfileHint')
-  if (asksEmail) return t('auth.telegramEmailOnly')
-  return t('auth.telegramPhoneOnly')
-})
 
 onMounted(async () => {
   try {
@@ -112,23 +99,18 @@ async function enter() {
   await router.replace(redirect.startsWith('/') ? redirect : '/')
 }
 
-/** Starts the user-client login with the number already saved, so it is not typed again. */
-async function connectSavedPhone() {
+/** Starts the user-client login with the number the Telegram session already stored. */
+async function connectSavedPhone(): Promise<boolean> {
   const saved = user.value?.phone
-  if (!saved) {
-    await enter()
-    return
-  }
+  if (!saved) return false
   const status = await telegramApi.status()
-  if (!status.configured || status.account) {
-    await enter()
-    return
-  }
+  if (!status.configured || status.account) return false
   if (status.login) {
     showLoginStep(status.login)
-    return
+    return true
   }
   showLoginStep(await telegramApi.sendCode(saved))
+  return true
 }
 
 function showLoginStep(login: LoginStep) {
@@ -156,13 +138,7 @@ async function onClick() {
       return
     }
     if (result === 'cancelled') return
-    payload.value = result
     const signedIn = await signInWithTelegram(result)
-    if (signedIn.status === 'needs_profile') {
-      missing.value = signedIn.missing
-      step.value = 'profile'
-      return
-    }
     await finishSignIn(signedIn.telegramConnected)
   } catch (cause) {
     error.value = cause instanceof Error && cause.message === 'widget' ? t('auth.telegramWidgetFailed') : errorMessage(cause)
@@ -172,41 +148,14 @@ async function onClick() {
 }
 
 async function finishSignIn(connected: boolean) {
-  if (connected) {
-    await enter()
-    return
-  }
-  try {
-    await connectSavedPhone()
-  } catch (cause) {
-    codePhone.value = user.value?.phone ?? ''
-    phone.value = codePhone.value.replace(/\D/g, '') || '55'
-    missing.value = ['phone']
-    step.value = 'profile'
-    throw cause
-  }
-}
-
-async function submitProfile() {
-  const widgetPayload = payload.value
-  if (!widgetPayload || busy.value) return
-  error.value = null
-  busy.value = true
-  try {
-    const body: TelegramAuthPayload & { email?: string; phone?: string } = { ...widgetPayload }
-    if (missing.value.includes('email')) body.email = email.value.trim()
-    if (missing.value.includes('phone')) body.phone = `+${phone.value}`
-    const signedIn = await signInWithTelegram(body)
-    if (signedIn.status === 'needs_profile') {
-      missing.value = signedIn.missing
-      return
+  if (!connected) {
+    try {
+      if (await connectSavedPhone()) return
+    } catch {
+      // The account is already signed in. Connecting the client can wait.
     }
-    await finishSignIn(signedIn.telegramConnected)
-  } catch (cause) {
-    error.value = errorMessage(cause)
-  } finally {
-    busy.value = false
   }
+  await enter()
 }
 
 const verifyCode = () =>
@@ -230,22 +179,11 @@ async function run(action: () => Promise<void>) {
     await action()
   } catch (cause) {
     error.value = errorMessage(cause)
-    if (cause instanceof ApiError && cause.status === 409) editPhone()
   } finally {
     busy.value = false
   }
 }
 
-function editPhone() {
-  phone.value = codePhone.value.replace(/\D/g, '') || phone.value
-  missing.value = ['phone']
-  step.value = 'profile'
-}
-
-function backToButton() {
-  error.value = null
-  step.value = 'button'
-}
 </script>
 
 <template>
@@ -267,30 +205,6 @@ function backToButton() {
       <SendIcon v-else />
       {{ intent === 'login' ? t('auth.loginWithTelegram') : t('auth.registerWithTelegram') }}
     </Button>
-
-    <form v-else-if="step === 'profile'" class="flex flex-col gap-4" @submit.prevent="submitProfile">
-      <p class="text-muted-foreground text-sm">{{ profileHint }}</p>
-      <div v-if="missing.includes('email')" class="grid gap-2">
-        <Label for="telegram-email">{{ t('common.email') }}</Label>
-        <Input
-          id="telegram-email"
-          v-model="email"
-          type="email"
-          autocomplete="email"
-          required
-          :aria-invalid="!!error"
-        />
-      </div>
-      <div v-if="missing.includes('phone')" class="grid gap-2">
-        <Label for="telegram-auth-phone">{{ t('auth.telegramPhoneLabel') }}</Label>
-        <PhoneInput id="telegram-auth-phone" v-model="phone" required :aria-invalid="!!error" />
-      </div>
-      <Button type="submit" size="lg" class="w-full" :disabled="busy">
-        <LoaderCircleIcon v-if="busy" class="animate-spin" />
-        {{ t('auth.telegramContinue') }}
-      </Button>
-      <Button type="button" variant="ghost" :disabled="busy" @click="backToButton">{{ t('auth.telegramBack') }}</Button>
-    </form>
 
     <form v-else-if="step === 'code'" class="flex flex-col gap-4" @submit.prevent="verifyCode">
       <div class="grid gap-2">
@@ -315,7 +229,6 @@ function backToButton() {
         <LoaderCircleIcon v-if="busy" class="animate-spin" />
         {{ t('telegram.confirm') }}
       </Button>
-      <Button type="button" variant="ghost" :disabled="busy" @click="editPhone">{{ t('telegram.otherNumber') }}</Button>
     </form>
 
     <form v-else class="flex flex-col gap-4" @submit.prevent="verifyPassword">

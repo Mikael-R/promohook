@@ -8,7 +8,13 @@ import { UsersRepository } from './users/users.repository.js';
 
 const adminSchema = z.object({
   ADMIN_NAME: z.string().min(1).default('Administrador'),
-  ADMIN_EMAIL: z.email(),
+  ADMIN_USERNAME: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(32)
+    .regex(/^[a-z0-9_]+$/),
   ADMIN_PASSWORD: z.string(),
 });
 
@@ -21,11 +27,11 @@ async function seed() {
     const env = adminSchema.parse(process.env);
     const admin = await app.get(UsersRepository).upsert({
       name: env.ADMIN_NAME,
-      email: env.ADMIN_EMAIL,
+      username: env.ADMIN_USERNAME,
       passwordHash: await new PasswordHasher().hash(env.ADMIN_PASSWORD),
       role: 'admin',
     });
-    console.log(`Admin pronto: ${admin.email} (id ${admin.id})`);
+    console.log(`Admin pronto: ${admin.username} (id ${admin.id})`);
   } finally {
     await app.close();
   }

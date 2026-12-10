@@ -5,14 +5,14 @@ export const userRole = pgEnum('user_role', ['admin', 'user']);
 export const users = pgTable('users', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: text().notNull(),
-  /** Null only for Telegram accounts created before an email was required. */
-  email: text().unique(),
+  /** Login name. Null when a Telegram account has no @username. */
+  username: text().unique(),
   /** Null until the account sets a password. Telegram sign-in leaves this empty. */
   passwordHash: text('password_hash'),
   role: userRole().notNull().default('user'),
-  /** International number (+ and digits). Saved when the user signs in with Telegram or connects one. */
+  /** International number (+ and digits). Filled from the Telegram session, never typed at sign-in. */
   phone: text().unique(),
-  /** Telegram user id from the login widget. Null for email accounts. */
+  /** Telegram user id from the login widget. Null for password accounts. */
   telegramUserId: text('telegram_user_id').unique(),
   telegramUsername: text('telegram_username'),
   /** UI language, also used for Telegram alerts. `en` or `pt`. */

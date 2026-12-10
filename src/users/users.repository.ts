@@ -7,7 +7,8 @@ import { telegramAccounts, users } from '../db/schema.js';
 export interface User {
   id: number;
   name: string;
-  email: string | null;
+  /** Login name, or null when a Telegram account has no @username. */
+  username: string | null;
   /** International phone (+ and digits), or null when the account has none yet. */
   phone: string | null;
   role: 'admin' | 'user';
@@ -23,7 +24,7 @@ export interface UserDetails extends User {
 const publicColumns = {
   id: users.id,
   name: users.name,
-  email: users.email,
+  username: users.username,
   phone: users.phone,
   role: users.role,
   telegramUsername: users.telegramUsername,
@@ -62,12 +63,12 @@ export class UsersRepository {
     return user ? present(user) : null;
   }
 
-  async updateProfile(id: number, data: { email?: string; phone?: string; telegramUsername?: string | null }) {
-    if (data.email === undefined && data.phone === undefined && data.telegramUsername === undefined) return;
+  async updateProfile(id: number, data: { username?: string | null; phone?: string; telegramUsername?: string | null }) {
+    if (data.username === undefined && data.phone === undefined && data.telegramUsername === undefined) return;
     await this.db
       .update(users)
       .set({
-        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.username !== undefined ? { username: data.username } : {}),
         ...(data.phone !== undefined ? { phone: data.phone } : {}),
         ...(data.telegramUsername !== undefined ? { telegramUsername: data.telegramUsername } : {}),
       })
@@ -100,11 +101,11 @@ export class UsersRepository {
     return deleted.length > 0;
   }
 
-  async findCredentials(email: string): Promise<{ user: User; passwordHash: string | null } | null> {
+  async findCredentials(username: string): Promise<{ user: User; passwordHash: string | null } | null> {
     const [row] = await this.db
       .select({ ...publicColumns, passwordHash: users.passwordHash })
       .from(users)
-      .where(eq(users.email, email.toLowerCase()));
+      .where(eq(users.username, username.toLowerCase()));
     if (!row) return null;
     return { user: present(row), passwordHash: row.passwordHash };
   }
@@ -122,13 +123,13 @@ export class UsersRepository {
     await this.db.update(users).set({ locale }).where(eq(users.id, id));
   }
 
-  /** Creates the user, or updates name, password and role when the email already exists. */
-  async upsert(data: { name: string; email: string; passwordHash: string; role: User['role'] }): Promise<User> {
+  /** Creates the user, or updates name, password and role when the username already exists. */
+  async upsert(data: { name: string; username: string; passwordHash: string; role: User['role'] }): Promise<User> {
     const [user] = await this.db
       .insert(users)
-      .values({ ...data, email: data.email.toLowerCase() })
+      .values({ ...data, username: data.username.toLowerCase() })
       .onConflictDoUpdate({
-        target: users.email,
+        target: users.username,
         set: { name: data.name, passwordHash: data.passwordHash, role: data.role },
       })
       .returning(publicColumns);

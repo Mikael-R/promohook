@@ -5,8 +5,9 @@ import { api, ApiError, tokenStorage } from '@/lib/api'
 export interface User {
   id: number
   name: string
-  email: string | null
-  /** International phone, or null when the account has none yet. */
+  /** Login name, or null when a Telegram account has no @username. */
+  username: string | null
+  /** International phone, or null until a Telegram session provides it. */
   phone: string | null
   role: 'admin' | 'user'
   telegramUsername: string | null
@@ -29,9 +30,7 @@ interface LoginResponse {
   user: User
 }
 
-export type TelegramSignInResult =
-  | { status: 'needs_profile'; missing: Array<'email' | 'phone'> }
-  | ({ status: 'ok'; telegramConnected: boolean } & LoginResponse)
+export type TelegramSignInResult = { status: 'ok'; telegramConnected: boolean } & LoginResponse
 
 const user = ref<User | null>(null)
 
@@ -44,29 +43,24 @@ export function useAuth() {
     void persistLocale()
   }
 
-  async function register(name: string, email: string, password: string) {
+  async function register(name: string, username: string, password: string) {
     const result = await api<LoginResponse>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, username, password }),
     })
     applySession(result)
   }
 
-  async function login(email: string, password: string) {
+  async function login(username: string, password: string) {
     const result = await api<LoginResponse>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ username, password }),
     })
     applySession(result)
   }
 
-  /**
-   * Signs in with Telegram, creating the account when it does not exist.
-   * `needs_profile` means the email or the phone is still required; nothing was created.
-   */
-  async function signInWithTelegram(
-    payload: TelegramAuthPayload & { email?: string; phone?: string },
-  ): Promise<TelegramSignInResult> {
+  /** Signs in with Telegram, creating the account when it does not exist. */
+  async function signInWithTelegram(payload: TelegramAuthPayload): Promise<TelegramSignInResult> {
     const result = await api<TelegramSignInResult>('/auth/telegram', {
       method: 'POST',
       body: JSON.stringify(payload),

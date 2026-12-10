@@ -67,7 +67,8 @@ const filtered = computed(() => {
     const phone = user.phone?.replace(/\D/g, '') ?? ''
     return (
       user.name.toLowerCase().includes(term) ||
-      accountLabel(user).toLowerCase().includes(term) ||
+      (user.username?.includes(term) ?? false) ||
+      (user.telegramUsername?.toLowerCase().includes(term.replace(/^@/, '')) ?? false) ||
       (digits.length > 0 && phone.includes(digits))
     )
   })
@@ -178,7 +179,7 @@ onMounted(load)
             <TableHeader>
               <TableRow>
                 <TableHead class="pl-4">{{ t('common.name') }}</TableHead>
-                <TableHead>{{ t('common.email') }}</TableHead>
+                <TableHead>{{ t('common.username') }}</TableHead>
                 <TableHead>{{ t('users.phone') }}</TableHead>
                 <TableHead>{{ t('users.role') }}</TableHead>
                 <TableHead>{{ t('users.connections') }}</TableHead>
@@ -298,7 +299,7 @@ onMounted(load)
               <template #name>
                 <strong class="text-foreground">{{ deleting?.name }}</strong>
               </template>
-              <template #email>{{ deleting ? accountLabel(deleting) : '' }}</template>
+              <template #username>{{ deleting ? accountLabel(deleting) : '' }}</template>
             </i18n-t>
           </AlertDialogDescription>
         </AlertDialogHeader>

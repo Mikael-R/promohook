@@ -1,6 +1,5 @@
 import { i18nIssueMessage } from '@nestjs/i18n';
 import { z } from 'zod';
-import { phoneSchema } from '../telegram/telegram.schemas.js';
 
 export const changePasswordSchema = z
   .object({
@@ -27,14 +26,3 @@ export const telegramWidgetSchema = z.object({
 });
 
 export type TelegramWidget = z.infer<typeof telegramWidgetSchema>;
-
-/**
- * Widget payload plus the email and phone this app asks for.
- * Those two are not part of the signature: Telegram never signs them.
- */
-export const telegramLoginSchema = telegramWidgetSchema.extend({
-  email: z.email(i18nIssueMessage('validation.emailInvalid')).trim().toLowerCase().optional(),
-  phone: phoneSchema.optional(),
-});
-
-export type TelegramLogin = z.infer<typeof telegramLoginSchema>;

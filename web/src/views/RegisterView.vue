@@ -19,7 +19,7 @@ const { t } = useI18n()
 const { register } = useAuth()
 
 const name = ref('')
-const email = ref('')
+const username = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const loading = ref(false)
@@ -33,7 +33,7 @@ async function onSubmit() {
   }
   loading.value = true
   try {
-    await register(name.value, email.value, password.value)
+    await register(name.value, username.value, password.value)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(redirect.startsWith('/') ? redirect : '/')
   } catch (e) {
@@ -77,13 +77,17 @@ async function onSubmit() {
               />
             </div>
             <div class="grid gap-2">
-              <Label for="email">{{ t('common.email') }}</Label>
+              <Label for="username">{{ t('common.username') }}</Label>
               <Input
-                id="email"
-                v-model="email"
-                type="email"
-                autocomplete="email"
+                id="username"
+                v-model="username"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
                 required
+                minlength="3"
+                maxlength="32"
+                :placeholder="t('auth.usernameHint')"
                 :aria-invalid="!!error"
               />
             </div>

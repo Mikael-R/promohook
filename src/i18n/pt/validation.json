@@ -1,7 +1,9 @@
 {
   "nameRequired": "Informe o nome",
   "nameTooLong": "O nome pode ter no máximo 100 caracteres",
-  "emailInvalid": "E-mail inválido",
+  "usernameTooShort": "O usuário precisa ter pelo menos 3 caracteres",
+  "usernameTooLong": "O usuário pode ter no máximo 32 caracteres",
+  "usernameInvalid": "Use só letras, números e _",
   "passwordTooShort": "A senha precisa ter pelo menos 8 caracteres",
   "passwordRequired": "Informe a senha",
   "passwordMismatch": "As senhas não coincidem",
