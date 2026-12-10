@@ -61,6 +61,16 @@ export class TelegramBot implements OnApplicationBootstrap {
     });
   }
 
+  /** The alert text is the caption, so the photo and the message arrive as one notification. */
+  async sendPhoto(chatId: string, html: string, photo: Buffer) {
+    const form = new FormData();
+    form.append('chat_id', chatId);
+    form.append('caption', html);
+    form.append('parse_mode', 'HTML');
+    form.append('photo', new Blob([new Uint8Array(photo)]), imageFilename(photo));
+    await this.callForm('sendPhoto', form);
+  }
+
   private async call<T>(method: string, body: object): Promise<T> {
     const response = await fetch(`https://api.telegram.org/bot${this.token}/${method}`, {
       method: 'POST',
@@ -68,8 +78,27 @@ export class TelegramBot implements OnApplicationBootstrap {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
+    return this.parse<T>(response);
+  }
+
+  private async callForm<T>(method: string, form: FormData): Promise<T> {
+    const response = await fetch(`https://api.telegram.org/bot${this.token}/${method}`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    return this.parse<T>(response);
+  }
+
+  private async parse<T>(response: Response): Promise<T> {
     const data = (await response.json()) as { ok: boolean; result: T; error_code?: number; description?: string };
     if (!data.ok) throw new BotApiError(data.error_code ?? response.status, data.description ?? 'Bot API error');
     return data.result;
   }
+}
+
+function imageFilename(photo: Buffer) {
+  if (photo[0] === 0x89 && photo[1] === 0x50 && photo[2] === 0x4e && photo[3] === 0x47) return 'alert.png';
+  if (photo.subarray(0, 4).toString('ascii') === 'RIFF' && photo.subarray(8, 12).toString('ascii') === 'WEBP') return 'alert.webp';
+  return 'alert.jpg';
 }

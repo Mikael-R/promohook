@@ -13,6 +13,11 @@ import { isSessionRevoked, rpcErrorMessage } from './telegram-errors.js';
 import { TelegramRepository, type ChatKind } from './telegram.repository.js';
 
 const MAX_TEXT_LENGTH = 3000;
+/** Telegram caption limit. A longer alert is shortened so the photo and the text stay one message. */
+const CAPTION_LIMIT = 1024;
+/** Bot API rejects photos above this. Larger files fall back to the text alert. */
+const PHOTO_ALERT_BYTES = 10 * 1024 * 1024;
+const IMAGE_DOWNLOAD_MS = 25_000;
 /** How often monitored chats are read. The live event is faster when it arrives; this catches what it misses. */
 const SYNC_INTERVAL_MS = 15_000;
 /**
@@ -59,10 +64,50 @@ interface IncomingMessage {
   chatId?: { toString(): string } | null;
   message?: string;
   date?: number;
+  media?: Api.TypeMessageMedia;
+  downloadMedia?: () => Promise<string | Buffer | undefined>;
 }
 
 function escapeHtml(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Same alert as the text notification, shortened to `limit` without cutting an HTML entity. */
+function renderAlert(heading: string, text: string, open: string | null, limit: number) {
+  const tail = open ? `\n\n${open}` : '';
+  const head = `${heading}\n\n`;
+  const room = limit - head.length - tail.length - 1;
+  if (room < 1) return `${heading}${tail}`.slice(0, limit);
+  let end = Math.min(text.length, room);
+  while (end > 0 && escapeHtml(text.slice(0, end)).length > room) end--;
+  const body = end < text.length ? `${escapeHtml(text.slice(0, end))}…` : escapeHtml(text);
+  const html = `${head}${body}${tail}`;
+  return html.length <= limit ? html : html.slice(0, limit);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('tempo esgotado')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** A photo or an image file on the message itself. Link-preview pictures are not the message's image. */
+function isAttachedImage(media: Api.TypeMessageMedia | undefined) {
+  if (media instanceof Api.MessageMediaPhoto) return media.photo instanceof Api.Photo;
+  if (!(media instanceof Api.MessageMediaDocument) || !(media.document instanceof Api.Document)) return false;
+  const mime = media.document.mimeType;
+  if (mime !== 'image/jpeg' && mime !== 'image/png' && mime !== 'image/webp') return false;
+  if (documentBytes(media.document) > PHOTO_ALERT_BYTES) return false;
+  return !media.document.attributes.some(
+    (attr) => attr instanceof Api.DocumentAttributeSticker || attr instanceof Api.DocumentAttributeAnimated,
+  );
+}
+
+function documentBytes(document: Api.Document) {
+  const bytes = Number(document.size.toString());
+  return Number.isFinite(bytes) ? bytes : Number.POSITIVE_INFINITY;
 }
 
 /** Only supergroups and channels (-100…) have links; members open private ones too. */
@@ -378,15 +423,21 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
 
   /**
    * Sends an HTML alert to the user from the bot, which rings the phone at once.
+   * When the matched message has a photo, that photo goes out with the alert as its caption.
    * A bot can only message users that started it: the account starts it by itself the first time.
    */
-  async notify(userId: number, html: string) {
+  async notify(userId: number, html: string, photo?: { bytes: Buffer; caption: string }) {
     const monitor = this.monitors.get(userId);
     if (!monitor) throw new Error('Telegram não conectado');
     try {
-      await this.bot.sendMessage(monitor.selfId, html);
+      await this.pushAlert(monitor.selfId, photo?.caption ?? html, photo?.bytes);
     } catch (error) {
-      if (!(error instanceof BotApiError && error.code === 403)) throw error;
+      if (!this.isBotForbidden(error)) {
+        if (!photo) throw error;
+        this.logger.warn(`Imagem do alerta recusada, enviando só o texto: ${(error as Error).message}`);
+        await this.pushAlert(monitor.selfId, html);
+        return;
+      }
       try {
         const username = await this.bot.getUsername();
         await monitor.client.invoke(new Api.contacts.Unblock({ id: username })).catch(() => undefined);
@@ -395,8 +446,23 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
         await this.dropIfRevoked(userId, startError);
         throw startError;
       }
-      await this.bot.sendMessage(monitor.selfId, html);
+      try {
+        await this.pushAlert(monitor.selfId, photo?.caption ?? html, photo?.bytes);
+      } catch (retryError) {
+        if (!photo || this.isBotForbidden(retryError)) throw retryError;
+        this.logger.warn(`Imagem do alerta recusada, enviando só o texto: ${(retryError as Error).message}`);
+        await this.pushAlert(monitor.selfId, html);
+      }
     }
+  }
+
+  private isBotForbidden(error: unknown) {
+    return error instanceof BotApiError && error.code === 403;
+  }
+
+  private async pushAlert(chatId: string, html: string, photo?: Buffer) {
+    if (photo) await this.bot.sendPhoto(chatId, html, photo);
+    else await this.bot.sendMessage(chatId, html);
   }
 
   private async onMessage(userId: number, event: NewMessageEvent) {
@@ -499,24 +565,41 @@ export class TelegramClients implements OnApplicationBootstrap, OnApplicationShu
     const text = message.message.length > MAX_TEXT_LENGTH ? `${message.message.slice(0, MAX_TEXT_LENGTH)}…` : message.message;
     const link = messageLink(chatId, message.id);
     const locale = await this.repository.findLocale(userId);
-    const html = [
-      this.i18n.t('telegram.alertHeading', {
-        locale,
-        args: { words: escapeHtml(matches.join(', ')), chat: escapeHtml(title) },
-      }),
-      '',
-      escapeHtml(text),
-      ...(link ? ['', `<a href="${link}">${this.i18n.t('telegram.alertOpen', { locale })}</a>`] : []),
-    ].join('\n');
+    const heading = this.i18n.t('telegram.alertHeading', {
+      locale,
+      args: { words: escapeHtml(matches.join(', ')), chat: escapeHtml(title) },
+    });
+    const open = link ? `<a href="${link}">${this.i18n.t('telegram.alertOpen', { locale })}</a>` : null;
+    const html = [heading, '', escapeHtml(text), ...(open ? ['', open] : [])].join('\n');
+    const image = await this.attachedImage(message);
+    const caption = !image || html.length <= CAPTION_LIMIT ? html : renderAlert(heading, message.message, open, CAPTION_LIMIT);
 
     try {
-      await this.notify(userId, html);
-      this.logger.log(`Alerta para o usuário ${userId}: ${matches.join(', ')} em "${title}"`);
+      await this.notify(userId, html, image ? { bytes: image, caption } : undefined);
+      this.logger.log(`Alerta para o usuário ${userId}: ${matches.join(', ')} em "${title}"${image ? ' (com imagem)' : ''}`);
       return true;
     } catch (error) {
       monitor.seen.delete(key);
       this.logger.error(`Falha ao notificar o usuário ${userId} no Telegram: ${(error as Error).message}`);
       return false;
+    }
+  }
+
+  /** The photo or image file attached to the message. Null when there is none or the download fails. */
+  private async attachedImage(message: IncomingMessage) {
+    if (!isAttachedImage(message.media) || !message.downloadMedia) return null;
+    try {
+      const data = await withTimeout(message.downloadMedia(), IMAGE_DOWNLOAD_MS);
+      if (!Buffer.isBuffer(data) || data.length === 0) return null;
+      if (data.length > PHOTO_ALERT_BYTES) {
+        this.logger.warn(`Imagem do alerta com ${data.length} bytes, acima do limite; enviando só o texto`);
+        return null;
+      }
+      return data;
+    } catch (error) {
+      const wait = error instanceof errors.FloodWaitError ? ` (esperar ${error.seconds}s)` : '';
+      this.logger.warn(`Não foi possível baixar a imagem do alerta${wait}: ${(error as Error).message}`);
+      return null;
     }
   }
 
