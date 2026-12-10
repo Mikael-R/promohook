@@ -34,8 +34,8 @@ async function onSubmit() {
   loading.value = true
   try {
     await register(name.value, username.value, password.value)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    await router.replace(redirect.startsWith('/') ? redirect : '/')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    await router.replace(redirect.startsWith('/') && redirect !== '/' ? redirect : { name: 'home' })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {

@@ -4,6 +4,11 @@ import { i18n } from '@/i18n'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, _from, saved) {
+    if (saved) return saved
+    if (to.hash) return { el: to.hash, top: 80 }
+    return { top: 0 }
+  },
   routes: [
     {
       path: '/login',
@@ -19,6 +24,12 @@ const router = createRouter({
     },
     {
       path: '/',
+      name: 'landing',
+      component: () => import('@/views/LandingView.vue'),
+      meta: { titleKey: 'landing.metaTitle' },
+    },
+    {
+      path: '/inicio',
       component: () => import('@/layouts/AppLayout.vue'),
       meta: { requiresAuth: true },
       children: [
@@ -29,38 +40,38 @@ const router = createRouter({
           meta: { titleKey: 'nav.home' },
         },
         {
-          path: 'telegram',
+          path: '/telegram',
           name: 'telegram',
           component: () => import('@/views/TelegramView.vue'),
           meta: { titleKey: 'telegram.title' },
         },
         {
-          path: 'users',
+          path: '/users',
           name: 'users',
           component: () => import('@/views/UsersView.vue'),
           meta: { titleKey: 'users.title', requiresAdmin: true },
         },
         {
-          path: 'perfil',
+          path: '/perfil',
           name: 'profile',
           component: () => import('@/views/ProfileView.vue'),
           meta: { titleKey: 'account.profileTitle' },
         },
         {
-          path: 'sessoes',
+          path: '/sessoes',
           name: 'sessions',
           component: () => import('@/views/SessionsView.vue'),
           meta: { titleKey: 'account.sessionsTitle' },
         },
         {
-          path: 'senha',
+          path: '/senha',
           name: 'password',
           component: () => import('@/views/PasswordView.vue'),
           meta: { titleKey: 'account.passwordTitle' },
         },
       ],
     },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
+    { path: '/:pathMatch(.*)*', redirect: { name: 'landing' } },
   ],
 })
 

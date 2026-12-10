@@ -95,8 +95,8 @@ function openPopup(id: string, lang: string) {
 }
 
 async function enter() {
-  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-  await router.replace(redirect.startsWith('/') ? redirect : '/')
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  await router.replace(redirect.startsWith('/') && redirect !== '/' ? redirect : { name: 'home' })
 }
 
 /** Starts the user-client login with the number the Telegram session already stored. */
