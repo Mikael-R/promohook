@@ -7,6 +7,22 @@ import { setLocale } from '@/i18n'
 const { t, locale } = useI18n()
 const portuguese = computed(() => locale.value === 'pt')
 
+function starPoints(cx: number, cy: number) {
+  const outer = 1.35
+  const inner = 0.55
+  return Array.from({ length: 10 }, (_, i) => {
+    const radius = i % 2 === 0 ? outer : inner
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5
+    return `${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`
+  }).join(' ')
+}
+
+const usStars = [
+  ...[2, 6, 10, 14].map((x) => starPoints(x, 3)),
+  ...[4, 8, 12].map((x) => starPoints(x, 7)),
+  ...[2, 6, 10, 14].map((x) => starPoints(x, 11)),
+]
+
 function toggle() {
   setLocale(portuguese.value ? 'en' : 'pt')
 }
@@ -15,28 +31,30 @@ function toggle() {
 <template>
   <Button
     variant="ghost"
-    class="h-5 cursor-pointer overflow-hidden rounded-sm border-0 p-0 hover:bg-transparent hover:brightness-95"
-    :class="portuguese ? 'aspect-[20/14]' : 'aspect-[2/1]'"
+    class="h-5 w-8 shrink-0 cursor-pointer overflow-hidden rounded-[2px] border-0 p-0 shadow-none hover:bg-transparent active:translate-y-0"
     :aria-label="portuguese ? t('locale.toEnglish') : t('locale.toPortuguese')"
     :title="portuguese ? t('locale.portuguese') : t('locale.english')"
     @click="toggle"
   >
-    <svg v-if="portuguese" viewBox="0 0 20 14" class="size-full" aria-hidden="true">
-      <rect width="20" height="14" fill="#009B3A" />
-      <polygon points="10,1.15 18.7,7 10,12.85 1.3,7" fill="#FEDD00" />
-      <circle cx="10" cy="7" r="2.55" fill="#002776" />
+    <svg v-if="portuguese" viewBox="0 0 40 26" class="block size-full" aria-hidden="true">
+      <rect width="40" height="26" fill="#009B3A" shape-rendering="crispEdges" />
+      <polygon points="20,2 37,13 20,24 3,13" fill="#FEDD00" />
+      <circle cx="20" cy="13" r="5" fill="#002776" />
     </svg>
-    <svg v-else viewBox="0 0 60 30" class="size-full" aria-hidden="true">
-      <defs>
-        <clipPath id="locale-uk">
-          <path d="M30,15 h30 v15 z v-15 h-30 z h-30 v15 z v-15 h30 z" />
-        </clipPath>
-      </defs>
-      <path d="M0,0 v30 h60 v-30 z" fill="#012169" />
-      <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6" />
-      <path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="4" clip-path="url(#locale-uk)" />
-      <path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10" />
-      <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6" />
+    <svg v-else viewBox="0 0 40 26" class="block size-full" aria-hidden="true">
+      <rect width="40" height="26" fill="#B22234" shape-rendering="crispEdges" />
+      <g fill="#fff" shape-rendering="crispEdges">
+        <rect y="2" width="40" height="2" />
+        <rect y="6" width="40" height="2" />
+        <rect y="10" width="40" height="2" />
+        <rect y="14" width="40" height="2" />
+        <rect y="18" width="40" height="2" />
+        <rect y="22" width="40" height="2" />
+      </g>
+      <rect width="16" height="14" fill="#3C3B6E" shape-rendering="crispEdges" />
+      <g fill="#fff">
+        <polygon v-for="star in usStars" :key="star" :points="star" />
+      </g>
     </svg>
   </Button>
 </template>
