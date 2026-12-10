@@ -6,6 +6,8 @@ export interface User {
   id: number
   name: string
   email: string | null
+  /** International phone, or null when the account has none yet. */
+  phone: string | null
   role: 'admin' | 'user'
   telegramUsername: string | null
   hasPassword: boolean
@@ -26,6 +28,10 @@ interface LoginResponse {
   expiresIn: number
   user: User
 }
+
+export type TelegramSignInResult =
+  | { status: 'needs_profile'; missing: Array<'email' | 'phone'> }
+  | ({ status: 'ok'; telegramConnected: boolean } & LoginResponse)
 
 const user = ref<User | null>(null)
 
@@ -54,20 +60,26 @@ export function useAuth() {
     applySession(result)
   }
 
-  async function loginWithTelegram(payload: TelegramAuthPayload) {
-    const result = await api<LoginResponse>('/auth/telegram/login', {
+  /**
+   * Signs in with Telegram, creating the account when it does not exist.
+   * `needs_profile` means the email or the phone is still required; nothing was created.
+   */
+  async function signInWithTelegram(
+    payload: TelegramAuthPayload & { email?: string; phone?: string },
+  ): Promise<TelegramSignInResult> {
+    const result = await api<TelegramSignInResult>('/auth/telegram', {
       method: 'POST',
       body: JSON.stringify(payload),
     })
-    applySession(result)
+    if (result.status === 'ok') applySession(result)
+    return result
   }
 
-  async function registerWithTelegram(payload: TelegramAuthPayload) {
-    const result = await api<LoginResponse>('/auth/telegram/register', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
-    applySession(result)
+  /** Reloads the signed-in user from the server. */
+  async function refresh() {
+    const current = await api<User>('/auth/me')
+    user.value = current
+    return current
   }
 
   /** Loads the user from the stored token; false when there's none or it expired. */
@@ -108,8 +120,8 @@ export function useAuth() {
     isAuthenticated,
     register,
     login,
-    loginWithTelegram,
-    registerWithTelegram,
+    signInWithTelegram,
+    refresh,
     restore,
     logout,
     clearSession,

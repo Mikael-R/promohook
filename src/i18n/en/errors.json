@@ -12,6 +12,7 @@
   },
   "users": {
     "emailTaken": "A user with this email already exists",
+    "phoneTaken": "A user with this phone number already exists",
     "cannotDemoteSelf": "You can't remove your own administrator access",
     "notFound": "User not found",
     "cannotDeleteSelf": "You can't delete yourself"
@@ -38,6 +39,7 @@
       "other": "Telegram blocked new attempts for {count} minutes. Try again after that"
     },
     "noAccount": "This number has no Telegram account",
+    "differentAccount": "This number belongs to a different Telegram account. Use the number of the account you signed in with",
     "codeExpired": "The code expired. Request a new one",
     "loginExpired": "No login in progress. Enter the phone number again"
   }

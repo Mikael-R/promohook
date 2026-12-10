@@ -4,6 +4,20 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../db/database.module.js';
 import { telegramAccounts, telegramKeywords, telegramMonitoredChats, users } from '../db/schema.js';
 
+const UNIQUE_VIOLATION = '23505';
+
+function isUniqueViolation(error: unknown): boolean {
+  const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
+  return code(error) === UNIQUE_VIOLATION || code((error as { cause?: unknown })?.cause) === UNIQUE_VIOLATION;
+}
+
+/** `+` and digits, the shape stored on the user. Telegram sometimes omits the `+`. */
+export function internationalPhone(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, '');
+  return digits ? `+${digits}` : null;
+}
+
 export interface TelegramAccount {
   telegramUserId: string;
   name: string;
@@ -67,6 +81,12 @@ export class TelegramRepository {
   }
 
   /** The language stored for this user, used when an alert is sent outside a request. */
+  /** The Telegram user id stored at sign-in, or null for an email account. */
+  async findUserTelegramId(userId: number): Promise<string | null> {
+    const [row] = await this.db.select({ telegramUserId: users.telegramUserId }).from(users).where(eq(users.id, userId));
+    return row?.telegramUserId ?? null;
+  }
+
   async findLocale(userId: number): Promise<'en' | 'pt'> {
     const [row] = await this.db.select({ locale: users.locale }).from(users).where(eq(users.id, userId));
     return row?.locale === 'en' ? 'en' : 'pt';
@@ -81,10 +101,19 @@ export class TelegramRepository {
   }
 
   async saveAccount(userId: number, data: Omit<TelegramAccount, 'connectedAt'> & { session: string }) {
+    const phone = internationalPhone(data.phone);
+    const account = { ...data, phone };
     await this.db
       .insert(telegramAccounts)
-      .values({ userId, ...data })
-      .onConflictDoUpdate({ target: telegramAccounts.userId, set: { ...data, connectedAt: new Date() } });
+      .values({ userId, ...account })
+      .onConflictDoUpdate({ target: telegramAccounts.userId, set: { ...account, connectedAt: new Date() } });
+    if (!phone) return;
+    try {
+      await this.db.update(users).set({ phone }).where(eq(users.id, userId));
+    } catch (error) {
+      // Another account already uses this number. The session is still saved.
+      if (!isUniqueViolation(error)) throw error;
+    }
   }
 
   async deleteAccount(userId: number) {

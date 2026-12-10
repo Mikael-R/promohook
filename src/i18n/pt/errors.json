@@ -12,6 +12,7 @@
   },
   "users": {
     "emailTaken": "Já existe um usuário com este e-mail",
+    "phoneTaken": "Já existe um usuário com este número",
     "cannotDemoteSelf": "Você não pode remover seu próprio acesso de administrador",
     "notFound": "Usuário não encontrado",
     "cannotDeleteSelf": "Você não pode excluir a si mesmo"
@@ -38,6 +39,7 @@
       "other": "O Telegram bloqueou novas tentativas por {count} minutos. Tente de novo depois"
     },
     "noAccount": "Este número não tem conta no Telegram",
+    "differentAccount": "Esse número é de outra conta do Telegram. Use o número da conta com a qual você entrou",
     "codeExpired": "O código expirou. Peça um novo",
     "loginExpired": "Nenhum login em andamento. Informe o telefone de novo"
   }

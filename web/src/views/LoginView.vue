@@ -57,9 +57,8 @@ async function onSubmit() {
           <CardTitle class="text-xl">{{ t('auth.loginTitle') }}</CardTitle>
           <CardDescription>{{ t('auth.loginDescription') }}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent class="flex flex-col gap-4">
           <form class="flex flex-col gap-4" @submit.prevent="onSubmit">
-            <TelegramAuthButton intent="login" />
             <div class="grid gap-2">
               <Label for="email">{{ t('common.email') }}</Label>
               <Input
@@ -87,16 +86,17 @@ async function onSubmit() {
               <LoaderCircleIcon v-if="loading" class="animate-spin" />
               {{ t('auth.login') }}
             </Button>
-            <p class="text-muted-foreground text-center text-sm">
-              {{ t('auth.noAccount') }}
-              <RouterLink
-                :to="{ name: 'register', query: route.query }"
-                class="text-primary font-medium underline-offset-4 hover:underline"
-              >
-                {{ t('auth.signUp') }}
-              </RouterLink>
-            </p>
           </form>
+          <TelegramAuthButton intent="login" />
+          <p class="text-muted-foreground text-center text-sm">
+            {{ t('auth.noAccount') }}
+            <RouterLink
+              :to="{ name: 'register', query: route.query }"
+              class="text-primary font-medium underline-offset-4 hover:underline"
+            >
+              {{ t('auth.signUp') }}
+            </RouterLink>
+          </p>
         </CardContent>
       </Card>
     </div>

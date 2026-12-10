@@ -6,7 +6,7 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import type { User } from '../users/users.repository.js';
 import { localeSchema, registerSchema, type LocaleInput, type Register } from '../users/users.schemas.js';
-import { changePasswordSchema, telegramAuthSchema, type ChangePassword, type TelegramAuth } from './auth.schemas.js';
+import { changePasswordSchema, telegramLoginSchema, type ChangePassword, type TelegramLogin } from './auth.schemas.js';
 import { CredentialsService } from './credentials.service.js';
 import { sessionId } from './session-id.js';
 import { SessionsService, type ClientMeta } from './sessions.service.js';
@@ -56,19 +56,22 @@ export class AuthController {
     return { enabled: botId !== null, botId };
   }
 
+  /**
+   * Signs in with the Telegram widget. Creates the account when that Telegram has none.
+   * Without an email, or without a phone while Telegram is not connected yet, answers
+   * `needs_profile` and creates nothing.
+   */
   @Public()
-  @Post('telegram/login')
+  @Post('telegram')
   @HttpCode(200)
-  async loginWithTelegram(@Body({ schema: telegramAuthSchema }) body: TelegramAuth, @Req() request: Request) {
-    const user = await this.credentials.authenticateTelegram(body, 'login');
-    return this.issue(user, request, 'telegram');
-  }
-
-  @Public()
-  @Post('telegram/register')
-  async registerWithTelegram(@Body({ schema: telegramAuthSchema }) body: TelegramAuth, @Req() request: Request) {
-    const user = await this.credentials.authenticateTelegram(body, 'register');
-    return this.issue(user, request, 'telegram');
+  async signInWithTelegram(@Body({ schema: telegramLoginSchema }) body: TelegramLogin, @Req() request: Request) {
+    const result = await this.credentials.authenticateTelegram(body);
+    if (result.status === 'needs_profile') return result;
+    return {
+      status: 'ok' as const,
+      telegramConnected: result.telegramConnected,
+      ...(await this.issue(result.user, request, 'telegram')),
+    };
   }
 
   @Get('me')

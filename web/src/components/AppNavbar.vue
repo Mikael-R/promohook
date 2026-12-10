@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { HomeIcon, KeyRoundIcon, LogOutIcon, MenuIcon, MonitorSmartphoneIcon, SendIcon, UsersIcon, WebhookIcon } from '@lucide/vue'
+import { HomeIcon, KeyRoundIcon, LogOutIcon, MenuIcon, MonitorSmartphoneIcon, SendIcon, UserRoundIcon, UsersIcon, WebhookIcon } from '@lucide/vue'
 import LocaleToggle from '@/components/LocaleToggle.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -40,7 +40,7 @@ const links = computed(() => [
   ...(user.value?.role === 'admin' ? [{ name: 'users', label: t('nav.users'), icon: UsersIcon }] : []),
 ])
 
-function go(name: 'sessions' | 'password') {
+function go(name: 'profile' | 'sessions' | 'password') {
   void router.push({ name })
 }
 
@@ -135,6 +135,10 @@ async function onLogout() {
               <span class="text-muted-foreground truncate text-xs font-normal">{{ user ? accountLabel(user) : '' }}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem @select="go('profile')">
+              <UserRoundIcon />
+              {{ t('nav.profile') }}
+            </DropdownMenuItem>
             <DropdownMenuItem @select="go('sessions')">
               <MonitorSmartphoneIcon />
               {{ t('nav.sessions') }}

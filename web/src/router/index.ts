@@ -41,6 +41,12 @@ const router = createRouter({
           meta: { titleKey: 'users.title', requiresAdmin: true },
         },
         {
+          path: 'perfil',
+          name: 'profile',
+          component: () => import('@/views/ProfileView.vue'),
+          meta: { titleKey: 'account.profileTitle' },
+        },
+        {
           path: 'sessoes',
           name: 'sessions',
           component: () => import('@/views/SessionsView.vue'),

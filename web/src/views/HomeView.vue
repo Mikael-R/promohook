@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRightIcon, KeyRoundIcon, MonitorSmartphoneIcon, SendIcon, UsersIcon } from '@lucide/vue'
+import { ChevronRightIcon, KeyRoundIcon, MonitorSmartphoneIcon, SendIcon, UserRoundIcon, UsersIcon } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/composables/useAuth'
@@ -19,6 +19,23 @@ const { user } = useAuth()
     </Card>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <RouterLink :to="{ name: 'profile' }" class="group">
+        <Card class="group-hover:ring-primary/30 h-full transition-shadow">
+          <CardHeader>
+            <div class="flex items-center gap-3">
+              <div class="bg-primary/10 text-primary flex size-9 items-center justify-center rounded-md">
+                <UserRoundIcon class="size-4" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <CardTitle>{{ t('nav.profile') }}</CardTitle>
+                <CardDescription>{{ t('home.profileDescription') }}</CardDescription>
+              </div>
+              <ChevronRightIcon class="text-muted-foreground size-4 transition-transform group-hover:translate-x-0.5" />
+            </div>
+          </CardHeader>
+        </Card>
+      </RouterLink>
+
       <RouterLink :to="{ name: 'telegram' }" class="group">
         <Card class="group-hover:ring-primary/30 h-full transition-shadow">
           <CardHeader>

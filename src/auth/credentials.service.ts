@@ -4,17 +4,32 @@ import { ConfigService } from '@nestjs/config';
 import { I18nContext, t } from '@nestjs/i18n';
 import type { Env } from '../config/env.js';
 import { requestLocale } from '../i18n/locale.js';
+import { TelegramService } from '../telegram/telegram.service.js';
 import type { Register } from '../users/users.schemas.js';
 import { UsersRepository, type User } from '../users/users.repository.js';
-import type { ChangePassword, TelegramAuth } from './auth.schemas.js';
+import type { ChangePassword, TelegramLogin, TelegramWidget } from './auth.schemas.js';
 import { SessionsService } from './sessions.service.js';
 import { telegramAuthIsFresh, verifyTelegramWidget } from './telegram-widget.js';
 
 const UNIQUE_VIOLATION = '23505';
 
-function isUniqueViolation(error: unknown): boolean {
-  const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
-  return code(error) === UNIQUE_VIOLATION || code((error as { cause?: unknown })?.cause) === UNIQUE_VIOLATION;
+function uniqueField(error: unknown): 'email' | 'phone' | 'telegram' | null {
+  const texts: string[] = [];
+  const walk = (value: unknown, seen: Set<unknown>) => {
+    if (!value || typeof value !== 'object' || seen.has(value)) return;
+    seen.add(value);
+    const row = value as { code?: unknown; constraint?: unknown; detail?: unknown; cause?: unknown };
+    if (row.code !== UNIQUE_VIOLATION && !row.cause) return;
+    if (typeof row.constraint === 'string') texts.push(row.constraint);
+    if (typeof row.detail === 'string') texts.push(row.detail);
+    walk(row.cause, seen);
+  };
+  walk(error, new Set());
+  if (texts.length === 0) return null;
+  const blob = texts.join(' ').toLowerCase();
+  if (blob.includes('email')) return 'email';
+  if (blob.includes('phone')) return 'phone';
+  return 'telegram';
 }
 
 @Injectable()
@@ -23,6 +38,7 @@ export class CredentialsService {
     private readonly users: UsersRepository,
     private readonly passwordHasher: PasswordHasher,
     private readonly sessions: SessionsService,
+    private readonly telegram: TelegramService,
     private readonly i18n: I18nContext,
     private readonly config: ConfigService<Env, true>,
   ) {}
@@ -40,7 +56,7 @@ export class CredentialsService {
       });
       return publicUser(created);
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException(t('errors.users.emailTaken'));
+      if (uniqueField(error)) throw new ConflictException(t('errors.users.emailTaken'));
       throw error;
     }
   }
@@ -64,40 +80,61 @@ export class CredentialsService {
   }
 
   /**
-   * Checks the widget signature, then finds the account (`login`) or creates it (`register`).
-   * A reused Telegram id on sign-up is a 409; a missing one on sign-in is a 401.
+   * Checks the widget signature, then signs in.
+   * A Telegram id that has no account yet creates one: email is required, password is not.
+   * The phone is required until a Telegram session exists, and is stored on the user.
+   * Returns `needs_profile` instead of a user when the email or the phone is still missing.
    */
-  async authenticateTelegram(body: TelegramAuth, mode: 'login' | 'register'): Promise<User> {
+  async authenticateTelegram(body: TelegramLogin): Promise<TelegramSignIn> {
     const token = this.config.get('TELEGRAM_BOT_TOKEN', { infer: true });
     if (!token || !this.telegramBotId()) throw new ServiceUnavailableException(t('errors.auth.telegramUnavailable'));
-    if (!verifyTelegramWidget(body, token)) throw new UnauthorizedException(t('errors.auth.telegramInvalid'));
+    const { email: givenEmail, phone: givenPhone, ...widget } = body;
+    if (!verifyTelegramWidget(widget, token)) throw new UnauthorizedException(t('errors.auth.telegramInvalid'));
     if (!telegramAuthIsFresh(body.auth_date)) throw new UnauthorizedException(t('errors.auth.telegramExpired'));
+
     const telegramUserId = String(body.id);
     const existing = await this.users.findByTelegramId(telegramUserId);
-    if (mode === 'login') {
-      if (!existing) throw new UnauthorizedException(t('errors.auth.telegramUnknown'));
-      if (body.username && body.username !== existing.telegramUsername) {
-        await this.users.setTelegramUsername(existing.id, body.username);
-        return { ...existing, telegramUsername: body.username };
-      }
-      return existing;
-    }
-    if (existing) throw new ConflictException(t('errors.auth.telegramTaken'));
+    const link = existing
+      ? await this.telegram.signInState(existing.id)
+      : { connected: false, phone: null as string | null };
+    const email = existing?.email ?? givenEmail;
+    const phone = givenPhone ?? existing?.phone ?? link.phone;
+    const missing: Array<'email' | 'phone'> = [];
+    if (!email) missing.push('email');
+    if (!link.connected && !phone) missing.push('phone');
+    if (missing.length > 0 || !email) return { status: 'needs_profile', missing };
+
     try {
-      const created = await this.users.create({
-        name: telegramDisplayName(body),
-        email: null,
-        role: 'user',
-        passwordHash: null,
-        locale: requestLocale(this.i18n),
-        telegramUserId,
-        telegramUsername: body.username ?? null,
-      });
-      return publicUser(created);
+      const user = existing
+        ? await this.signInExisting(existing, widget, email, givenPhone ?? (!existing.phone ? link.phone : null))
+        : await this.users.create({
+            name: telegramDisplayName(widget),
+            email,
+            phone,
+            role: 'user',
+            passwordHash: null,
+            locale: requestLocale(this.i18n),
+            telegramUserId,
+            telegramUsername: widget.username ?? null,
+          });
+      return { status: 'ready', user: publicUser(user), telegramConnected: link.connected };
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException(t('errors.auth.telegramTaken'));
+      const field = uniqueField(error);
+      if (field === 'email') throw new ConflictException(t('errors.users.emailTaken'));
+      if (field === 'phone') throw new ConflictException(t('errors.users.phoneTaken'));
+      if (field === 'telegram') throw new ConflictException(t('errors.auth.telegramTaken'));
       throw error;
     }
+  }
+
+  /** Fills the email or phone the account still lacks, and refreshes the Telegram username. */
+  private async signInExisting(existing: User, widget: TelegramWidget, email: string, phone: string | null) {
+    await this.users.updateProfile(existing.id, {
+      email: existing.email ? undefined : email,
+      phone: phone ?? undefined,
+      telegramUsername: widget.username && widget.username !== existing.telegramUsername ? widget.username : undefined,
+    });
+    return (await this.users.findById(existing.id)) ?? { ...existing, email, phone: phone ?? existing.phone, telegramUsername: widget.username ?? existing.telegramUsername };
   }
 
   setLocale(userId: number, locale: 'en' | 'pt') {
@@ -118,18 +155,23 @@ export class CredentialsService {
   }
 }
 
+export type TelegramSignIn =
+  | { status: 'needs_profile'; missing: Array<'email' | 'phone'> }
+  | { status: 'ready'; user: User; telegramConnected: boolean };
+
 function publicUser(user: User): User {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
+    phone: user.phone,
     role: user.role,
     telegramUsername: user.telegramUsername,
     hasPassword: user.hasPassword,
   };
 }
 
-function telegramDisplayName(body: TelegramAuth): string {
+function telegramDisplayName(body: TelegramWidget): string {
   const name = [body.first_name, body.last_name]
     .map((part) => part?.trim())
     .filter((part) => part)

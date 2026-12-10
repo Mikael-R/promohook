@@ -1,13 +1,15 @@
 import { i18nIssueMessage } from '@nestjs/i18n';
 import { z } from 'zod';
 
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((phone) => phone.replace(/[\s().-]/g, ''))
+  .pipe(z.string().regex(/^\+?\d{8,15}$/, i18nIssueMessage('validation.phoneInvalid')))
+  .transform((phone) => (phone.startsWith('+') ? phone : `+${phone}`));
+
 export const sendCodeSchema = z.object({
-  phone: z
-    .string()
-    .trim()
-    .transform((phone) => phone.replace(/[\s().-]/g, ''))
-    .pipe(z.string().regex(/^\+?\d{8,15}$/, i18nIssueMessage('validation.phoneInvalid')))
-    .transform((phone) => (phone.startsWith('+') ? phone : `+${phone}`)),
+  phone: phoneSchema,
 });
 export type SendCode = z.infer<typeof sendCodeSchema>;
 

@@ -12,7 +12,7 @@ import { BotApiError, TelegramBot } from './telegram-bot.service.js';
 import { TelegramClients, chatLink, type DialogChat } from './telegram-clients.service.js';
 import { isSessionRevoked, toHttpError } from './telegram-errors.js';
 import { TelegramLoginService } from './telegram-login.service.js';
-import { TelegramRepository } from './telegram.repository.js';
+import { internationalPhone, TelegramRepository } from './telegram.repository.js';
 
 const UNIQUE_VIOLATION = '23505';
 const DIALOGS_TTL_MS = 60 * 1000;
@@ -58,6 +58,15 @@ export class TelegramService {
       account: account && { ...account, online },
       login: this.login.current(userId),
     };
+  }
+
+  /**
+   * Whether this user already has a Telegram session, and the number stored on it.
+   * Used while signing in with the login widget, which does not create that session.
+   */
+  async signInState(userId: number): Promise<{ connected: boolean; phone: string | null }> {
+    const account = await this.repository.findAccount(userId);
+    return { connected: account !== null, phone: internationalPhone(account?.phone) };
   }
 
   /** The linked accounts of these users, keyed by user id. Doesn't reconnect the ones that are offline. */

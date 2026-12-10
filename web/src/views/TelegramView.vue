@@ -19,12 +19,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { useAuth } from '@/composables/useAuth'
 import { errorMessage } from '@/lib/errors'
 import { formatPhone } from '@/lib/phone'
 import { telegramApi, type TelegramAccount, type TelegramStatus } from '@/lib/telegram'
 import { initials } from '@/lib/utils'
 
 const { t } = useI18n()
+const { user } = useAuth()
 const status = ref<TelegramStatus | null>(null)
 const loading = ref(true)
 const loadError = ref<string | null>(null)
@@ -178,7 +180,12 @@ onUnmounted(() => {
       </CardContent>
     </Card>
 
-    <TelegramConnectCard v-else-if="status && !status.account" :login="status.login" @connected="onConnected" />
+    <TelegramConnectCard
+      v-else-if="status && !status.account"
+      :login="status.login"
+      :preset-phone="user?.phone"
+      @connected="onConnected"
+    />
 
     <template v-else-if="status?.account">
       <Card class="py-4">

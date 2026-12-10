@@ -118,6 +118,12 @@ export class TelegramLoginService implements OnApplicationShutdown {
     this.pending.delete(userId);
     clearTimeout(login.timer);
     const me = await login.client.getMe();
+    const ownerId = await this.repository.findUserTelegramId(userId);
+    if (ownerId && ownerId !== me.id.toString()) {
+      await login.client.invoke(new Api.auth.LogOut()).catch(() => undefined);
+      await login.client.destroy().catch(() => undefined);
+      throw new BadRequestException(t('errors.telegram.differentAccount'));
+    }
     const session = (login.client.session as StringSession).save();
     await this.repository.saveAccount(userId, {
       session: this.cipher.encrypt(session),

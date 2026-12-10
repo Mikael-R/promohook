@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { asc, eq } from 'drizzle-orm';
 import type { Database } from '../db/database.module.js';
-import { users } from '../db/schema.js';
+import { telegramAccounts, users } from '../db/schema.js';
 
 export interface User {
   id: number;
   name: string;
   email: string | null;
+  /** International phone (+ and digits), or null when the account has none yet. */
+  phone: string | null;
   role: 'admin' | 'user';
   telegramUsername: string | null;
   /** False for an account that signed up with Telegram and never set a password. */
@@ -22,6 +24,7 @@ const publicColumns = {
   id: users.id,
   name: users.name,
   email: users.email,
+  phone: users.phone,
   role: users.role,
   telegramUsername: users.telegramUsername,
   passwordHash: users.passwordHash,
@@ -43,8 +46,15 @@ export class UsersRepository {
   }
 
   async list(): Promise<UserDetails[]> {
-    const rows = await this.db.select(detailColumns).from(users).orderBy(asc(users.name), asc(users.id));
-    return rows.map(present);
+    const rows = await this.db
+      .select({ ...detailColumns, linkedPhone: telegramAccounts.phone })
+      .from(users)
+      .leftJoin(telegramAccounts, eq(telegramAccounts.userId, users.id))
+      .orderBy(asc(users.name), asc(users.id));
+    return rows.map(({ linkedPhone, ...row }) => {
+      const user = present(row);
+      return { ...user, phone: user.phone ?? linkedPhone };
+    });
   }
 
   async findByTelegramId(telegramUserId: string): Promise<User | null> {
@@ -52,16 +62,25 @@ export class UsersRepository {
     return user ? present(user) : null;
   }
 
-  async setTelegramUsername(id: number, telegramUsername: string) {
-    await this.db.update(users).set({ telegramUsername }).where(eq(users.id, id));
+  async updateProfile(id: number, data: { email?: string; phone?: string; telegramUsername?: string | null }) {
+    if (data.email === undefined && data.phone === undefined && data.telegramUsername === undefined) return;
+    await this.db
+      .update(users)
+      .set({
+        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.phone !== undefined ? { phone: data.phone } : {}),
+        ...(data.telegramUsername !== undefined ? { telegramUsername: data.telegramUsername } : {}),
+      })
+      .where(eq(users.id, id));
   }
 
   async create(
-    data: Omit<UserDetails, 'id' | 'createdAt' | 'telegramUsername' | 'hasPassword'> & {
+    data: Omit<UserDetails, 'id' | 'createdAt' | 'telegramUsername' | 'hasPassword' | 'phone'> & {
       passwordHash: string | null;
       locale?: 'en' | 'pt';
       telegramUserId?: string | null;
       telegramUsername?: string | null;
+      phone?: string | null;
     },
   ): Promise<UserDetails> {
     const [user] = await this.db.insert(users).values(data).returning(detailColumns);

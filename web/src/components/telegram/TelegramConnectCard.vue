@@ -13,12 +13,14 @@ import { formatPhone } from '@/lib/phone'
 import { telegramApi, type LoginStep } from '@/lib/telegram'
 
 const { t } = useI18n()
-const props = defineProps<{ login: LoginStep | null }>()
+const props = defineProps<{ login: LoginStep | null; presetPhone?: string | null }>()
 const emit = defineEmits<{ connected: [] }>()
 
+const presetDigits = props.presetPhone?.replace(/\D/g, '') ?? ''
 const step = ref<'phone' | LoginStep['step']>(props.login?.step ?? 'phone')
-/** Digits only, with the country code; starts with Brazil's. */
-const phone = ref(props.login?.phone.replace(/\D/g, '') ?? '55')
+/** Digits only, with the country code; starts with Brazil's, or the number already saved. */
+const phone = ref(props.login?.phone.replace(/\D/g, '') || presetDigits || '55')
+const numberLocked = ref(Boolean(presetDigits) && step.value === 'phone')
 const hint = ref(props.login?.step === 'password' ? props.login.hint : null)
 const code = ref('')
 const password = ref('')
@@ -63,6 +65,8 @@ const verifyPassword = () =>
 async function restart() {
   error.value = null
   step.value = 'phone'
+  if (presetDigits) phone.value = presetDigits
+  numberLocked.value = Boolean(presetDigits)
   await telegramApi.cancelLogin().catch(() => undefined)
 }
 </script>
@@ -78,7 +82,15 @@ async function restart() {
     </CardHeader>
     <CardContent class="flex flex-col gap-4">
       <form v-if="step === 'phone'" class="flex flex-col gap-4" @submit.prevent="sendCode">
-        <div class="grid gap-2">
+        <div v-if="numberLocked" class="grid gap-2">
+          <Label>{{ t('telegram.phone') }}</Label>
+          <i18n-t keypath="telegram.savedPhone" tag="p" class="text-sm" scope="global">
+            <template #phone>
+              <strong>{{ formatPhone(phone) }}</strong>
+            </template>
+          </i18n-t>
+        </div>
+        <div v-else class="grid gap-2">
           <Label for="telegram-phone">{{ t('telegram.phone') }}</Label>
           <PhoneInput
             id="telegram-phone"
@@ -93,6 +105,9 @@ async function restart() {
         <Button type="submit" size="lg" :disabled="loading">
           <LoaderCircleIcon v-if="loading" class="animate-spin" />
           {{ t('telegram.sendCode') }}
+        </Button>
+        <Button v-if="numberLocked" type="button" variant="ghost" :disabled="loading" @click="numberLocked = false">
+          {{ t('telegram.otherNumber') }}
         </Button>
       </form>
 

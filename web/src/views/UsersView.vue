@@ -37,6 +37,7 @@ import {
 import { useAuth } from '@/composables/useAuth'
 import { errorMessage } from '@/lib/errors'
 import { accountLabel } from '@/lib/account'
+import { formatPhone } from '@/lib/phone'
 import { usersApi, type ManagedUser } from '@/lib/users'
 import { initials } from '@/lib/utils'
 
@@ -61,9 +62,15 @@ const dateFormat = computed(() => new Intl.DateTimeFormat(dateLocale.value, { da
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
   if (!term) return users.value
-  return users.value.filter(
-    (user) => user.name.toLowerCase().includes(term) || accountLabel(user).toLowerCase().includes(term),
-  )
+  const digits = term.replace(/\D/g, '')
+  return users.value.filter((user) => {
+    const phone = user.phone?.replace(/\D/g, '') ?? ''
+    return (
+      user.name.toLowerCase().includes(term) ||
+      accountLabel(user).toLowerCase().includes(term) ||
+      (digits.length > 0 && phone.includes(digits))
+    )
+  })
 })
 
 async function load() {
@@ -172,6 +179,7 @@ onMounted(load)
               <TableRow>
                 <TableHead class="pl-4">{{ t('common.name') }}</TableHead>
                 <TableHead>{{ t('common.email') }}</TableHead>
+                <TableHead>{{ t('users.phone') }}</TableHead>
                 <TableHead>{{ t('users.role') }}</TableHead>
                 <TableHead>{{ t('users.connections') }}</TableHead>
                 <TableHead>{{ t('users.createdAt') }}</TableHead>
@@ -190,6 +198,7 @@ onMounted(load)
                   </div>
                 </TableCell>
                 <TableCell class="text-muted-foreground">{{ accountLabel(user) }}</TableCell>
+                <TableCell class="text-muted-foreground">{{ user.phone ? formatPhone(user.phone.replace(/\D/g, '')) : '—' }}</TableCell>
                 <TableCell>
                   <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ user.role === 'admin' ? t('users.roleAdmin') : t('users.roleUser') }}</Badge>
                 </TableCell>
@@ -238,6 +247,7 @@ onMounted(load)
                     <Badge v-if="user.id === currentUser?.id" variant="outline">{{ t('users.you') }}</Badge>
                   </div>
                   <p class="text-muted-foreground truncate text-sm">{{ accountLabel(user) }}</p>
+                  <p v-if="user.phone" class="text-muted-foreground truncate text-sm">{{ formatPhone(user.phone.replace(/\D/g, '')) }}</p>
                   <div class="mt-1.5 flex items-center gap-2">
                     <Badge :variant="user.role === 'admin' ? 'default' : 'secondary'">{{ user.role === 'admin' ? t('users.roleAdmin') : t('users.roleUser') }}</Badge>
                     <span class="text-muted-foreground text-xs">{{ t('users.since', { date: dateFormat.format(new Date(user.createdAt)) }) }}</span>
