@@ -53,7 +53,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="flex flex-1 flex-col items-center justify-center">
+  <div class="flex flex-1 flex-col items-center justify-start">
     <div class="flex w-full max-w-lg flex-col gap-6">
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">{{ t('account.profileTitle') }}</h1>
