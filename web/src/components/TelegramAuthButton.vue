@@ -259,7 +259,7 @@ function backToButton() {
       v-if="step === 'button'"
       type="button"
       size="lg"
-      class="w-full bg-[#2AABEE]! text-white! hover:bg-[#229ED9]!"
+      class="w-full cursor-pointer bg-[#2AABEE]! text-white! transition-transform duration-200 hover:-translate-y-1 hover:bg-[#229ED9]! hover:shadow-md active:translate-y-0"
       :disabled="busy"
       @click="onClick"
     >

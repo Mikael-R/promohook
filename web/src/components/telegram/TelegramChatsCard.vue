@@ -184,9 +184,9 @@ onUnmounted(() => {
           search ? t('telegram.noSearch') : onlyMonitored ? t('telegram.noMonitored') : t('telegram.noChats')
         }}
       </p>
-      <ul v-else class="-mx-2 max-h-[32rem] divide-y overflow-y-auto">
+      <ul v-else class="scrollbar-thin -mx-2 max-h-[32rem] min-w-0 divide-y overflow-x-auto overflow-y-auto">
         <li v-for="chat in visible" :key="chat.chatId">
-          <div class="hover:bg-muted/60 flex items-center gap-3 rounded-md px-2 py-1.5">
+          <div class="hover:bg-muted/60 flex min-w-0 items-center gap-3 rounded-md py-1.5 pr-4 pl-2">
             <label class="contents cursor-pointer">
               <Avatar class="order-1 size-9" aria-hidden="true">
                 <AvatarImage v-if="photos[chat.chatId]" :src="photos[chat.chatId] ?? ''" alt="" />

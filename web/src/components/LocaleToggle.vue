@@ -15,18 +15,18 @@ function toggle() {
 <template>
   <Button
     variant="ghost"
-    size="icon"
-    class="cursor-pointer hover:bg-primary/12!"
+    class="h-5 cursor-pointer overflow-hidden rounded-sm border-0 p-0 hover:bg-transparent hover:brightness-95"
+    :class="portuguese ? 'aspect-[20/14]' : 'aspect-[2/1]'"
     :aria-label="portuguese ? t('locale.toEnglish') : t('locale.toPortuguese')"
     :title="portuguese ? t('locale.portuguese') : t('locale.english')"
     @click="toggle"
   >
-    <svg v-if="portuguese" viewBox="0 0 20 14" class="h-3.5 w-5 overflow-hidden rounded-[3px] shadow-sm ring-1 ring-foreground/20" aria-hidden="true">
+    <svg v-if="portuguese" viewBox="0 0 20 14" class="size-full" aria-hidden="true">
       <rect width="20" height="14" fill="#009B3A" />
       <polygon points="10,1.15 18.7,7 10,12.85 1.3,7" fill="#FEDD00" />
       <circle cx="10" cy="7" r="2.55" fill="#002776" />
     </svg>
-    <svg v-else viewBox="0 0 60 30" class="h-3.5 w-5 overflow-hidden rounded-[3px] shadow-sm ring-1 ring-foreground/20" aria-hidden="true">
+    <svg v-else viewBox="0 0 60 30" class="size-full" aria-hidden="true">
       <defs>
         <clipPath id="locale-uk">
           <path d="M30,15 h30 v15 z v-15 h-30 z h-30 v15 z v-15 h30 z" />
